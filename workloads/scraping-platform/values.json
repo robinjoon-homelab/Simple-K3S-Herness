@@ -12,7 +12,7 @@
         "name": "app",
         "image": {
           "repository": "registry.homelab.robinjoon.xyz/apps/scraping-platform",
-          "tag": "sha-99a31713aeff7c10916deb129db78b227ac500dd-run-46452341331-1"
+          "tag": "sha-ff5f6f5c72c070c560fd7e9055b5ca519a505ee0-run-46544882317-1"
         },
         "ports": [
           {
