@@ -70,6 +70,13 @@
               "name": "scraping-platform-ingest",
               "key": "token"
             }
+          },
+          {
+            "name": "HOMELAB_DB_CREDENTIAL_KEY",
+            "secretKeyRef": {
+              "name": "scraping-platform-db-credentials",
+              "key": "encryption-key"
+            }
           }
         ]
       }
