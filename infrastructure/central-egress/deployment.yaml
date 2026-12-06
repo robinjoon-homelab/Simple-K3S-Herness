@@ -34,7 +34,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: gateway
-          image: registry.homelab.robinjoon.xyz/apps/agentgateway@sha256:4df318254a41ea9b9e43e4215e5afdf17255c0d48d1d3882fb8a0708c6e57f84
+          image: registry.homelab.robinjoon.xyz/apps/agentgateway@sha256:daa1039b8f170ca93a19c0d498bcca57bc1a40fc8f3002572f188ac9523f2fdb
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
