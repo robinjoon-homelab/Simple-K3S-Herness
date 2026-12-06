@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tests.test_chart import REPOSITORY_ROOT, render_chart
+from tests.test_traefik_policy import parse_yaml_documents
 from tools import platform
 
 
@@ -110,6 +111,10 @@ class HttpsPolicyTest(unittest.TestCase):
         self.assertRegex(certificates[0], r'(?m)^  name: "?sample-public"?$')
         self.assertRegex(certificates[0], r'secretName: "?sample-public-tls"?\s')
         self.assertIn("sample.example.test", certificates[0])
+        certificate, = parse_yaml_documents(certificates[0])
+        self.assertEqual(certificate["spec"]["privateKey"], {
+            "algorithm": "ECDSA", "size": 384, "rotationPolicy": "Always",
+        })
 
     def test_every_host_and_path_is_preserved_on_the_https_route(self):
         values = public_workload()

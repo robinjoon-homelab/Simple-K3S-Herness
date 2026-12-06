@@ -11,6 +11,10 @@ metadata:
   namespace: {{ $.Values.metadata.namespace | quote }}
 spec:
   secretName: {{ printf "%s-%s-tls" $.Values.metadata.name .name | quote }}
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
   dnsNames:
   {{- range .rules }}
     - {{ .host | quote }}

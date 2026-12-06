@@ -49,6 +49,8 @@ Chart가 계약에 따라 다음 리소스를 렌더링한다.
 
 Chart는 각 Ingress 선언마다 `websecure` entrypoint의 TLS Ingress 하나와 Certificate를 만든다. 기존 TLS Ingress·Certificate·Secret 이름은 유지한다. 앱별 HTTP Ingress·Traefik Middleware는 만들지 않으며 Ingress 이름은 63자 이하 DNS-1123 label이다. HTTPS 강제 설정은 워크로드 annotations로 해제할 수 없다. TLS는 Traefik에서 종료하며 Service·Pod까지의 내부 통신을 TLS로 전환하는 계약은 아니다.
 
+공개 HTTPS 서버 인증서의 키는 ECDSA P-384로 고정한다. Chart가 각 Certificate의 `spec.privateKey`에 `algorithm: ECDSA`, `size: 384`, `rotationPolicy: Always`를 지정한다. cert-manager는 발급 때마다 새 키를 준비한 뒤 서명된 인증서와 함께 기존 TLS Secret에 반영한다. 앱별 values, CLI, 배포 요청 API에 키 선택 항목은 없다. [cert-manager의 키 교체 동작](https://cert-manager.io/docs/usage/certificate/#issuance-behavior-rotation-of-the-private-key)
+
 HTTP→HTTPS와 HSTS는 `default` Project의 `traefik-policy` Application이 관리하는 공통 인프라 정책이다. `infrastructure/traefik/resources.yaml`은 `kube-system/platform-https-headers` Middleware와 `kube-system/traefik` HelmChartConfig를 선언한다. HelmChartConfig는 `ports.web.http.redirections.entryPoint`로 `websecure`의 외부 443 포트에 영구 리다이렉트하고, `ports.websecure.http`에서 TLS와 공용 HSTS Middleware를 적용한다. HSTS는 `max-age=31536000`이며 `includeSubDomains`·`preload`는 사용하지 않는다. 이 정책은 일반 앱·Argo CD·레지스트리를 포함한 Traefik 웹 접속에 공통으로 적용한다. cert-manager는 기존 인증서 발급·갱신을 계속 담당한다.
 
 배포 전 Traefik의 `web`·`websecure` entrypoint, Kubernetes Ingress·CRD provider, `traefik.io`의 `Middleware` CRD와 k3s Helm Controller가 준비되어 있어야 한다. cert-manager와 플랫폼에서 지정한 ClusterIssuer도 필요하다. 공용 정책의 Application 동기화 이후 Helm Controller가 실제 Traefik 설정을 갱신하고 자동 rollout을 완료했는지 확인한다. Argo CD 서버 설정과 기존 리소스 관리 주체는 바뀌지 않고 서버 재시작도 필요하지 않다. CLI의 내장 검증과 로컬 Helm 렌더링은 정책 적용이나 실제 접속 검증을 대신하지 않는다. 적용 확인은 [공용 Traefik HTTPS 정책 적용과 확인](../runbooks/traefik-https.md)을 따른다.

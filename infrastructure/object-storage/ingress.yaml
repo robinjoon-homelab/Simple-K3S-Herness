@@ -5,6 +5,10 @@ metadata:
   namespace: storage-system
 spec:
   secretName: juicefs-gateway-tls
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
   dnsNames:
     - storage.homelab.robinjoon.xyz
   issuerRef:

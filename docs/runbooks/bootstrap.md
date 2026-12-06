@@ -8,6 +8,19 @@
 
 공통 워크로드의 HTTPS 정책에는 Traefik의 `web`·`websecure` entrypoint, Kubernetes Ingress·CRD provider, `traefik.io`의 `Middleware` CRD가 필요하다. 자세한 조건은 [워크로드 HTTPS 계약](../contracts/workload.md#워크로드-https-계약)에 있다. 정책 적용 확인은 [공용 Traefik HTTPS 정책 적용과 확인](traefik-https.md)을 따른다.
 
+### 사전 설치한 Argo CD Ingress
+
+운영자가 설치하는 `argocd/argocd-server` Ingress는 `homelab.robinjoon.xyz/argocd/`에서 `homelab-tls`를 사용한다. 새로 설치할 때 기존 Ingress 매니페스트의 `metadata.annotations`에 아래 세 키 정책을 포함한다. 기존 설치에는 다음 명령으로 세 주석만 추가할 수 있다.
+
+```bash
+kubectl --context homelab -n argocd annotate ingress argocd-server --overwrite \
+  cert-manager.io/private-key-algorithm=ECDSA \
+  cert-manager.io/private-key-size=384 \
+  cert-manager.io/private-key-rotation-policy=Always
+```
+
+ingress-shim은 기존 `cert-manager.io/cluster-issuer: letsencrypt-prod` 주석과 위 키 정책으로 `Certificate/homelab-tls`를 갱신한다. cert-manager는 발급 결과를 같은 이름의 TLS Secret에 저장한다. 재발급은 [공개 인증서 확인 절차](traefik-https.md#공개-인증서-재발급-확인)를 따른다.
+
 ## 1. DNS와 외부 접근
 
 `registry.homelab.robinjoon.xyz`는 k3s의 모든 노드와 레지스트리를 쓰는 외부 클라이언트에서 Traefik 진입점을 가리켜야 한다. 다른 주소를 쓰려면 `argocd/managed/apps/zot.yaml`의 Ingress host와 TLS host를 함께 바꾸고 원격 Git에 push한 뒤 연동을 시작한다.
