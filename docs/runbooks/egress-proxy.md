@@ -16,6 +16,8 @@
 
 목적지 허용 목록은 없고 포트도 제한하지 않는다. 모든 터널을 복호화하며 인증서 검증을 끄는 설정과 TLS passthrough는 두지 않는다. 클라이언트가 SNI를 보내지 않거나 IP 주소로 접속하면 CONNECT 대상 기준으로 인증서를 발급한다.
 
+검사 인증서의 키 정책은 루트 CA, 발급 CA, 목적지별 리프 모두 ECDSA P-384다. 리프 키 생성은 프록시 포크가 담당하므로 해당 버전의 이미지와 P-384 발급 CA를 함께 준비한다. 앱은 검사 루트를 신뢰하고 프록시는 외부 서버의 체인을 upstream CA 번들로 검증한다. 공개 Ingress 인증서는 [워크로드 HTTPS 계약](../contracts/workload.md#워크로드-https-계약)을 따른다.
+
 이미지는 [agentgateway 포크](https://github.com/robinjoon-homelab/agentgateway)의 `Dockerfile.headless`로 만든다. 프로파일은 LTO 없는 최적화 빌드인 `quick-release`를 쓴다. 이미지에는 CA 저장소가 없어서 기본 번들로 대체되지 않는다.
 
 ## CI 이미지 발행과 릴리스
@@ -79,6 +81,8 @@
 
 저장소와 클러스터 밖의 안전한 작업 환경에서 실행한다. 루트 키는 오프라인으로 보관하고 클러스터에 넣지 않는다. 프록시에는 발급 CA 키만 제공한다. 발급 CA 키가 침해되면 앱이 신뢰하는 모든 외부 상대를 위조할 수 있으므로 다른 용도의 CA와 나눈다.
 
+처음 설치하거나 루트를 교체할 때 아래 루트를 생성한다. 기존 P-384 루트 아래에서 발급 CA만 교체할 때는 오프라인의 기존 `root.crt`와 `root.key`를 사용하고 새 작업 디렉터리에서 `issuer.key` 생성부터 시작한다.
+
 ```bash
 umask 077
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -aes-256-cbc -out root.key
@@ -88,8 +92,8 @@ openssl req -x509 -new -key root.key -sha384 -days 3650 \
   -addext "keyUsage=critical,keyCertSign,cRLSign" \
   -addext "subjectKeyIdentifier=hash" -out root.crt
 
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out issuer.key
-openssl req -new -key issuer.key -subj "/O=Homelab/CN=Homelab Egress Inspection Issuer" -out issuer.csr
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out issuer.key
+openssl req -new -key issuer.key -sha384 -subj "/O=Homelab/CN=Homelab Egress Inspection Issuer" -out issuer.csr
 cat > issuer.ext <<'EXT'
 basicConstraints=critical,CA:TRUE,pathlen:0
 keyUsage=critical,keyCertSign,cRLSign
@@ -100,6 +104,7 @@ openssl x509 -req -in issuer.csr -CA root.crt -CAkey root.key -sha384 -days 365 
   -extfile issuer.ext -out issuer.crt
 
 openssl verify -CAfile root.crt issuer.crt
+openssl x509 -in issuer.crt -noout -text | grep -F 'ASN1 OID: secp384r1'
 test "$(openssl x509 -in issuer.crt -noout -pubkey | openssl sha256)" = \
      "$(openssl pkey -in issuer.key -pubout | openssl sha256)" && echo key-match
 ```

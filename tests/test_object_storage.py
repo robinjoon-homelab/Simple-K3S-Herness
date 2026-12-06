@@ -65,6 +65,9 @@ class ObjectStorageTest(unittest.TestCase):
             "hosts": [rule["host"]], "secretName": certificate["spec"]["secretName"],
         }])
         self.assertEqual(certificate["spec"]["dnsNames"], [rule["host"]])
+        self.assertEqual(certificate["spec"]["privateKey"], {
+            "algorithm": "ECDSA", "size": 384, "rotationPolicy": "Always",
+        })
         self.assertEqual(certificate["spec"]["issuerRef"],
                          {"name": "letsencrypt-prod", "kind": "ClusterIssuer"})
 

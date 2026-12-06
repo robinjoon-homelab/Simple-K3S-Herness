@@ -42,3 +42,27 @@ curl --silent --show-error --output /dev/null --dump-header - \
 ```
 
 HTTP는 301 또는 308로 같은 HTTPS 경로에 전환돼야 한다. HTTPS는 인증서 검증에 성공하고 HSTS 헤더를 포함해야 한다. UI와 레지스트리 인증이 기존대로 동작하는지도 확인한다. 로컬 선언·렌더링 검사는 실제 적용과 외부 접속 확인을 대신하지 않는다.
+
+## 공개 인증서 재발급 확인
+
+공통 Chart와 `storage-system/juicefs-gateway`는 Certificate에 P-384 키 정책을 선언한다. zot는 Argo CD의 Helm values에 있는 Ingress 주석으로, 사전 설치한 Argo CD는 [운영자의 Ingress 주석](bootstrap.md#사전-설치한-argo-cd-ingress)으로 같은 정책을 전달한다. [cert-manager Ingress 주석](https://cert-manager.io/docs/usage/ingress/#supported-annotations)
+
+1. 변경 전 각 Certificate의 `status.revision`을 기록한다. GitOps 변경이 동기화된 뒤 다음 명령으로 키 정책이 `ECDSA`, `384`, `Always`이고 revision이 올라갔으며 `Ready=True`인지 확인한다.
+
+   ```bash
+   kubectl --context homelab get certificates -A \
+     -o 'custom-columns=NS:.metadata.namespace,NAME:.metadata.name,HOST:.spec.dnsNames[*],ALGO:.spec.privateKey.algorithm,SIZE:.spec.privateKey.size,ROTATE:.spec.privateKey.rotationPolicy,REV:.status.revision,READY:.status.conditions[?(@.type=="Ready")].status'
+   ```
+
+2. 신규 발급이 지연되면 해당 namespace의 Certificate와 CertificateRequest, Order, Challenge의 상태를 확인한다. 발급 중에는 Traefik이 기존 인증서를 계속 제공하도록 TLS Secret을 보존한다.
+3. 프록시를 거치지 않는 클라이언트에서 각 공개 호스트로 접속한다. 아래 검사에서 호스트 이름·CA 체인 검증이 성공하고 서버가 보낸 리프의 공개키 곡선이 `secp384r1`이어야 한다. 이어서 기존 서비스 경로의 HTTPS 응답과 인증 요구가 전환 전과 같은지 확인한다.
+
+   ```bash
+   set -o pipefail
+   host=homelab.robinjoon.xyz
+   openssl s_client -connect "${host}:443" -servername "$host" \
+     -verify_hostname "$host" -verify_return_error </dev/null \
+     | openssl x509 -noout -text | grep -F 'ASN1 OID: secp384r1'
+   curl --noproxy '*' --silent --show-error --output /dev/null \
+     --write-out '%{http_code}\n' "https://${host}/argocd/"
+   ```
