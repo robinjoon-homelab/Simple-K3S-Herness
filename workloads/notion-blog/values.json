@@ -12,7 +12,7 @@
         "name": "app",
         "image": {
           "repository": "registry.homelab.robinjoon.xyz/apps/notion-blog",
-          "tag": "sha-a544caab3643d97ed343394e16949c1a8ad821a0-run-48880591578-1"
+          "tag": "sha-238c34c52c2d5c24ec6c3be2e9307a85bfc956fa-run-48939137705-1"
         },
         "ports": [
           {
