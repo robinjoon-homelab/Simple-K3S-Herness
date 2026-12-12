@@ -43,6 +43,16 @@ Chart가 계약에 따라 다음 리소스를 렌더링한다.
 
 `imagePullSecrets`는 Secret 이름만 받는다. 레지스트리 사용자 이름, 비밀번호, 토큰은 values에 저장하지 않으며, 워크로드는 Reflector가 미리 복제한 `registry-credentials` Secret의 이름만 참조한다.
 
+### 컨테이너 자원 요청량
+
+공통 Chart는 `workload.containers`의 각 컨테이너에 CPU `50m`, 메모리 `512Mi`를 기본 요청량으로 설정한다. 기본값은 [플랫폼 설정](../../platform/defaults.json)의 `platform.resourceRequests`에서 읽는다. 새 앱도 같은 값을 상속하며 CLI는 앱 values에 기본값을 복사하지 않는다.
+
+컨테이너의 `resources.requests`에는 기본값과 다른 항목만 지정한다. `cpu`는 양의 정수에 `m`을, `memory`는 양의 정수에 `Mi`를 붙인 문자열로 쓴다. 예를 들어 `"resources": {"requests": {"memory": "768Mi"}}`를 지정하면 CPU 요청량은 `50m`로 유지된다. 두 항목을 모두 상속하려면 `resources`를 생략한다.
+
+워크로드에서 `limits`와 `ephemeral-storage`는 허용하지 않는다. 이 규칙은 플랫폼 초기화 컨테이너와 별도 인프라에는 적용하지 않는다.
+
+CLI와 배포 요청 API의 `patch`는 배열 전체를 교체한다. 요청량을 바꿀 때는 기존 컨테이너와 이미지 태그를 유지한 채 `workload.containers` 전체를 보낸다.
+
 ### 워크로드 HTTPS 계약
 
 공통 Chart에 `ingresses`를 선언하면 각 Ingress는 `tls.mode: cert-manager`를 반드시 지정해야 하며 Ingress class는 `traefik`으로 고정한다. Ingress를 선언하지 않는 내부 앱은 허용한다. TLS 생략·비활성화나 다른 Ingress class로 HTTP 앱 응답을 허용하는 구성은 검증에 실패한다.

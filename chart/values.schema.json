@@ -7,6 +7,23 @@
     "metadata",
     "workload"
   ],
+  "definitions": {
+    "resourceRequests": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "cpu": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*m$"
+        },
+        "memory": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*Mi$"
+        }
+      }
+    }
+  },
   "properties": {
     "contractVersion": {
       "type": "integer",
@@ -78,6 +95,17 @@
                   },
                   "tag": {
                     "type": "string"
+                  }
+                }
+              },
+              "resources": {
+                "type": "object",
+                "description": "Override CPU (positive integer m) or memory (positive integer Mi) requests. Omitted requests inherit the platform defaults per container.",
+                "additionalProperties": false,
+                "required": ["requests"],
+                "properties": {
+                  "requests": {
+                    "$ref": "#/definitions/resourceRequests"
                   }
                 }
               },
@@ -419,7 +447,14 @@
     "platform": {
       "type": "object",
       "additionalProperties": false,
+      "required": ["resourceRequests"],
       "properties": {
+        "resourceRequests": {
+          "allOf": [
+            {"$ref": "#/definitions/resourceRequests"}
+          ],
+          "required": ["cpu", "memory"]
+        },
         "database": {
           "type": "object",
           "additionalProperties": false,

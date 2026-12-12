@@ -29,6 +29,7 @@ class ReleaseTest(unittest.TestCase):
                         "tag": "sha-old",
                     },
                     "ports": [{"name": "http", "containerPort": 8080}],
+                    "resources": {"requests": {"memory": "768Mi"}},
                     "env": [{"name": "LOG_LEVEL", "value": "info"}],
                 }],
             },

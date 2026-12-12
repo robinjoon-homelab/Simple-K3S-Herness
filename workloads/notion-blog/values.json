@@ -101,7 +101,12 @@
               "key": "ADMIN_PASSWORD"
             }
           }
-        ]
+        ],
+        "resources": {
+          "requests": {
+            "memory": "768Mi"
+          }
+        }
       }
     ],
     "imagePullSecrets": [

@@ -25,7 +25,13 @@
             "name": "DEPLOY_API_BASE_URL",
             "value": "https://deploy.homelab.robinjoon.xyz"
           }
-        ]
+        ],
+        "resources": {
+          "requests": {
+            "cpu": "10m",
+            "memory": "64Mi"
+          }
+        }
       }
     ],
     "imagePullSecrets": [
