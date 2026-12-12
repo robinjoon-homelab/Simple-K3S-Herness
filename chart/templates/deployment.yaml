@@ -1,5 +1,6 @@
 {{- if eq .Values.workload.kind "deployment" }}
 {{- $egressEnabled := include "homelab.egress.enabled" . }}
+{{- $defaults := required "platform.resourceRequests is required" (.Values.platform | default dict).resourceRequests }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -63,8 +64,13 @@ spec:
       {{- end }}
       containers:
       {{- range .Values.workload.containers }}
+        {{- $requests := (.resources | default dict).requests | default dict }}
         - name: {{ .name | quote }}
           image: {{ printf "%s:%s" .image.repository .image.tag | quote }}
+          resources:
+            requests:
+              cpu: {{ $requests.cpu | default $defaults.cpu | quote }}
+              memory: {{ $requests.memory | default $defaults.memory | quote }}
           {{- if .ports }}
           ports:
           {{- range .ports }}

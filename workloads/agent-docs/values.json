@@ -98,7 +98,13 @@
               "key": "secret-key"
             }
           }
-        ]
+        ],
+        "resources": {
+          "requests": {
+            "cpu": "100m",
+            "memory": "1536Mi"
+          }
+        }
       }
     ],
     "imagePullSecrets": [

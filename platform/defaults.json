@@ -1,5 +1,9 @@
 {
   "platform": {
+    "resourceRequests": {
+      "cpu": "50m",
+      "memory": "512Mi"
+    },
     "database": {
       "host": "shared-db-rw.database-system.svc.cluster.local"
     },
