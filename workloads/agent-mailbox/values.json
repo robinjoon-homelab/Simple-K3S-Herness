@@ -1,0 +1,69 @@
+{
+  "contractVersion": 1,
+  "metadata": {
+    "name": "agent-mailbox",
+    "namespace": "agent-mailbox"
+  },
+  "workload": {
+    "kind": "deployment",
+    "replicas": 1,
+    "containers": [
+      {
+        "name": "app",
+        "image": {
+          "repository": "registry.homelab.robinjoon.xyz/apps/agent-mailbox",
+          "tag": "sha-936ecc5a205bcf2d217020a3a7754a89679ad765-run-50057550318-1"
+        },
+        "ports": [
+          {
+            "name": "http",
+            "containerPort": 8080
+          }
+        ],
+        "env": [
+          {
+            "name": "JDK_JAVA_OPTIONS",
+            "value": "-Xms64m -Xmx256m -XX:ActiveProcessorCount=2"
+          }
+        ]
+      }
+    ],
+    "imagePullSecrets": [
+      {
+        "name": "registry-credentials"
+      }
+    ]
+  },
+  "services": [
+    {
+      "name": "web",
+      "ports": [
+        {
+          "name": "http",
+          "port": 80,
+          "targetPort": "http"
+        }
+      ]
+    }
+  ],
+  "ingresses": [
+    {
+      "name": "public",
+      "service": "web",
+      "rules": [
+        {
+          "host": "agent-mailbox.homelab.robinjoon.xyz",
+          "paths": [
+            {
+              "path": "/v1",
+              "servicePort": "http"
+            }
+          ]
+        }
+      ],
+      "tls": {
+        "mode": "cert-manager"
+      }
+    }
+  ]
+}
