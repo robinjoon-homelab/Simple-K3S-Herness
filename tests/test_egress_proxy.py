@@ -25,10 +25,10 @@ RUNBOOK = ROOT / "docs/runbooks/egress-proxy.md"
 ISSUER_DIR = "/var/run/secrets/egress-proxy/dynamic-ca"
 UPSTREAM_DIR = "/etc/egress-proxy/upstream-ca"
 LLM_KEYS_DIR = "/var/run/secrets/llm-keys"
-# The CONNECT bind and the internal wildcard bind carry every existing egress tunnel, so adding the
-# LLM gateway must leave their text untouched.
+# CONNECT bind와 내부 와일드카드 bind가 기존 egress 터널을 모두 처리하므로, LLM 게이트웨이를 더해도
+# 두 블록의 원문은 그대로여야 한다.
 BINDS_BLOCK_SHA256 = "a0987e465a4e294290fbbfa61ef44d1eeefaad5bc05076e71dc886ebc0c00f44"
-# A custom expression replaces the default 5xx/connection-failure rule, so it lists all three.
+# 사용자 지정 조건은 기본 5xx·연결 실패 판정을 대체하므로 세 조건을 모두 적는다.
 LLM_HEALTH = {
     "unhealthyExpression": "!has(response.code) || response.code == 429 || response.code >= 500",
     "eviction": {"duration": "1h"},
@@ -378,7 +378,7 @@ class ManifestTest(unittest.TestCase):
                 },
             }],
         }})
-        # CONNECT re-entry picks a bind by destination port, so a 443 entry would capture all egress.
+        # CONNECT 재진입은 대상 포트로 bind를 고르므로 443 항목을 두면 외부 HTTPS를 모두 가져간다.
         ports = [bind.get("port") for bind in self.config["binds"]]
         ports += [gateway["port"] for gateway in self.config["gateways"].values()]
         self.assertNotIn(443, ports)
@@ -386,7 +386,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(llm["gateways"], "llm/llm")
         self.assertNotIn("port", llm)
         self.assertNotIn("tls", llm)
-        # Re-entry is in-process, so the port stays off the Service, the Pod spec and the NetworkPolicy.
+        # 재진입은 프로세스 안에서 일어나므로 이 포트는 Service, Pod 명세, NetworkPolicy에 넣지 않는다.
         service = self.find("Service", "egress-proxy")
         for exposed in (service["spec"], self.container["ports"], self.policy):
             self.assertNotIn("18443", json.dumps(exposed))
@@ -397,12 +397,12 @@ class ManifestTest(unittest.TestCase):
                          [("openai", "openAI"), ("anthropic", "anthropic")])
         for provider in providers:
             self.assertEqual(provider["params"], {"apiKey": {"file": f"{LLM_KEYS_DIR}/{provider['name']}"}})
-            # The image has no system trust store.
+            # 이미지에는 시스템 신뢰 저장소가 없다.
             self.assertEqual(provider["defaults"],
                              {"backendTLS": {"root": f"{UPSTREAM_DIR}/{generator.DATA_KEY}"}})
         self.assertNotIn("gemini", self.config_text.lower())
 
-    def test_apps_can_call_only_virtual_models_and_research(self):
+    def test_apps_can_call_concrete_models_and_failover_presets(self):
         llm = self.config["llm"]
         concrete = {
             "gpt-6-luna": "openai",
@@ -415,7 +415,6 @@ class ManifestTest(unittest.TestCase):
         for name, provider in concrete.items():
             self.assertEqual(models[name], {
                 "name": name,
-                "visibility": "internal",
                 "provider": {"reference": provider},
                 "health": LLM_HEALTH,
             })
@@ -435,7 +434,7 @@ class ManifestTest(unittest.TestCase):
             failover("fast", "gpt-6-luna", "claude-haiku-5-5"),
             failover("smart", "claude-sonnet-5-5", "gpt-6.2-sol"),
         ])
-        # The request that hit a 429 returns to the app, and the app retries once.
+        # 429를 받은 그 요청은 앱에 실패로 돌아가고, 앱이 한 번 재시도한다.
         self.assertNotIn("retry", llm["policies"])
 
     def test_app_keys_are_tracked_only_as_hashes(self):
