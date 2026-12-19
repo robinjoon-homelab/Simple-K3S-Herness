@@ -218,7 +218,7 @@ kubectl -n egress-proxy-canary delete pod curl
 
 첫 명령은 직접 외부 연결이 막혀 `000`과 0이 아닌 종료 코드를 보여야 한다. 둘째 명령은 목록에 없는 네임스페이스에서 프록시에 닿지 못해 `000`을 보여야 한다.
 
-### 게이트 D: LLM 게이트웨이가 가상 키와 모델을 가린다
+### 게이트 D: LLM 게이트웨이의 인증과 모델 선택 확인
 
 카나리 네임스페이스의 Secret `llm-gateway`에 든 카나리 가상 키로 프록시를 거쳐 `llm.internal:18443`을 호출한다. 실제 벤더를 부르므로 요청마다 소액의 요금이 든다. 키는 파일로만 읽고 명령 인자나 출력에 남기지 않는다.
 
@@ -253,6 +253,8 @@ echo "fast       $(post -H @/tmp/auth -d "$(chat fast)" "$URL/chat/completions")
 echo "smart      $(post -H @/tmp/auth -d "$(chat smart)" "$URL/chat/completions")"
 echo "no-key     $(post -d "$(chat fast)" "$URL/chat/completions")"
 echo "gpt-6-luna $(post -H @/tmp/auth -d "$(chat gpt-6-luna)" "$URL/chat/completions")"
+echo "openai     $(post -H @/tmp/auth -d "$(chat openai/gpt-6-luna)" "$URL/chat/completions")"
+echo "anthropic  $(post -H @/tmp/auth -d "$(chat anthropic/claude-haiku-5-5)" "$URL/chat/completions")"
 echo "research   $(post -H @/tmp/auth -d "{\"model\":\"research\",\"input\":\"Reply with OK.\"}" "$URL/responses")"
 rm -f /tmp/auth'
 kubectl -n egress-proxy-canary delete pod llm
@@ -263,6 +265,7 @@ kubectl -n egress-proxy-canary delete pod llm
 | `fast`, `smart` | 가상 키를 붙인 `POST /v1/chat/completions` | 200 |
 | `no-key` | 가상 키가 없는 같은 요청 | 401 |
 | `gpt-6-luna` | 실제 모델 이름을 직접 지정한 요청 | 200. 장애 전환 없이 그 모델로 간다 |
+| `openai`, `anthropic` | 벤더 이름을 붙인 요청 | 200. 각각 `gpt-6-luna`, `claude-haiku-5-5`로 보낸다 |
 | `research` | 가상 키를 붙인 `POST /v1/responses` | 200 |
 
 `000`이면 TLS나 프록시 연결이 실패한 것이므로 6절의 지표로 새 설정이 적용됐는지 먼저 확인한다. 200이어야 할 요청이 실패하면 프록시 로그에서 벤더의 응답 코드를 찾는다. 결과가 하나라도 다르면 LLM을 쓰는 앱의 전환을 멈춘다.
@@ -412,7 +415,13 @@ CA 번들을 되돌릴 때 `blockedRoots`를 줄이거나 기본 번들로 바�
 | `smart` | `POST /v1/chat/completions` | `claude-sonnet-5-5`, 장애 시 `gpt-6.2-sol` |
 | `research` | `POST /v1/responses` | `gpt-6.2-sol` 고정 |
 
-`fast`, `smart`, `research`는 장애 대응 프리셋이다. 앱은 네 실제 모델 `gpt-6-luna`, `gpt-6.2-sol`, `claude-sonnet-5-5`, `claude-haiku-5-5`를 이름으로 직접 지정할 수도 있다. 직접 지정한 요청은 장애 전환 없이 그 모델로만 가고, 설정에 없는 모델 이름은 거부된다. 추론 강도는 요청의 `reasoning_effort`로 정하며, Claude 모델에는 Claude의 effort 설정으로 바꿔 보낸다. 각 실제 모델은 429, 5xx 응답이나 연결 실패를 받으면 1시간 동안 제외되고, 그동안 같은 별칭의 요청은 2순위 모델로 간다. 연결 실패는 프록시가 만든 503·504 응답으로 판정한다. 제외를 일으킨 첫 요청은 그대로 앱에 실패로 돌아오므로 앱이 한 번 재시도한다. 프록시에는 재시도 정책을 두지 않는다. 성공 없이 다시 제외되면 제외 시간이 2시간, 3시간으로 늘어나고, 한 번 성공하면 1시간으로 돌아간다. 두 모델이 모두 제외되면 제외된 모델로라도 보낸다.
+모델을 직접 지정할 때는 `openai/<모델 ID>` 또는 `anthropic/<모델 ID>`를 쓴다. 게이트웨이는 첫 벤더 접두사만 떼고 나머지 ID를 그대로 전달한다. 예를 들어 `openai/text-embedding-3-small`은 `POST /v1/embeddings`로 보낸다. 새 모델도 개별 등록할 필요가 없다.
+
+`claude-*`는 Anthropic으로, `gpt-*`, `chat-*`, `chatgpt-*`, `o1*`, `o3*`, `o4*`, `text-embedding-*`, `omni-moderation-*`, `whisper-*`, `tts-*`, `dall-e-*`, `ft:*`는 OpenAI로 접두사 없이도 보낼 수 있다. 프리셋과 정확히 일치하는 이름을 먼저 처리한다. 벤더를 판별할 수 없는 이름은 404로 거절한다. 직접 지정한 요청에는 장애 전환이 없다.
+
+앱 가상 키로 `GET /v1/models`를 호출하면 게이트웨이 내장 목록을 기준으로 같은 모델이 두 형식으로 표시될 수 있다. 목록 밖의 ID도 벤더를 지정하면 전달한다. 실제 사용 가능 여부는 벤더 키 권한과 모델 및 게이트웨이가 지원하는 API 경로에 달려 있다. 추론 강도를 지원하는 모델은 Chat Completions 요청의 `reasoning_effort`로 강도를 정하며, Claude 모델에는 Claude의 effort 설정으로 바꿔 보낸다.
+
+`fast`와 `smart`의 대상 모델은 429, 5xx 응답이나 연결 실패를 받으면 1시간 동안 제외되고, 그동안 같은 프리셋의 요청은 2순위 모델로 간다. 연결 실패는 프록시가 만든 503·504 응답으로 판정한다. 제외를 일으킨 첫 요청은 그대로 앱에 실패로 돌아오므로 앱이 한 번 재시도한다. 프록시에는 재시도 정책을 두지 않는다. 성공 없이 다시 제외되면 제외 시간이 2시간, 3시간으로 늘어나고, 한 번 성공하면 1시간으로 돌아간다. 두 모델이 모두 제외되면 제외된 모델로라도 보낸다.
 
 443 포트를 쓰지 않는 이유가 있다. CONNECT 재진입은 대상 포트로 바인드를 고르므로 443 게이트웨이를 두면 지금 내부 와일드카드 바인드가 처리하는 외부 HTTPS가 모두 그 게이트웨이로 넘어간다. 게이트웨이는 Pod 안에서 18443 포트를 열지만 Service, 컨테이너 포트, NetworkPolicy에는 넣지 않는다. NetworkPolicy가 다른 Pod의 직접 접속을 막는다. Kubernetes는 노드와 Pod 사이 트래픽을 항상 허용하므로 노드에서는 닿을 수 있지만, 이때도 가상 키가 없으면 401이다.
 

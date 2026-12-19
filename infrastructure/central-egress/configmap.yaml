@@ -116,6 +116,57 @@ data:
             reference: openai
           params:
             model: gpt-6.2-sol
+        # 프리셋 대상은 위의 정확한 이름이 우선하므로 장애 상태를 모델별로 유지한다.
+        - name: "gpt-*"
+          provider:
+            reference: openai
+        - name: "chat-*"
+          provider:
+            reference: openai
+        - name: "chatgpt-*"
+          provider:
+            reference: openai
+        - name: "o1*"
+          provider:
+            reference: openai
+        - name: "o3*"
+          provider:
+            reference: openai
+        - name: "o4*"
+          provider:
+            reference: openai
+        - name: "text-embedding-*"
+          provider:
+            reference: openai
+        - name: "omni-moderation-*"
+          provider:
+            reference: openai
+        - name: "whisper-*"
+          provider:
+            reference: openai
+        - name: "tts-*"
+          provider:
+            reference: openai
+        - name: "dall-e-*"
+          provider:
+            reference: openai
+        - name: "ft:*"
+          provider:
+            reference: openai
+        - name: "claude-*"
+          provider:
+            reference: anthropic
+        # 그 밖의 ID도 벤더를 명시하면 개별 등록 없이 전달한다.
+        - name: "openai/*"
+          provider:
+            reference: openai
+          transformation:
+            model: llmRequest.model.stripPrefix("openai/")
+        - name: "anthropic/*"
+          provider:
+            reference: anthropic
+          transformation:
+            model: llmRequest.model.stripPrefix("anthropic/")
       virtualModels:
         - name: fast
           routing:
