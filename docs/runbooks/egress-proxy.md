@@ -1,6 +1,6 @@
 # 중앙 egress TLS 검사 프록시
 
-앱의 외부 HTTPS를 명시적 CONNECT 프록시 한 곳으로 모아 복호화하고, 외부 서버 인증서를 프록시의 CA 정책으로 검증한다. 이 문서는 배포부터 앱 온보딩, CA 교체, 긴급 차단, 롤백까지 다룬다. 선언은 `infrastructure/central-egress`와 `argocd/managed/apps/central-egress.yaml`에 있고, 공통 Chart와 `tools/platform.py` 워크로드가 아닌 공통 인프라다.
+앱의 외부 HTTPS를 명시적 CONNECT 프록시 한 곳으로 모아 복호화하고, 외부 서버 인증서를 프록시의 CA 정책으로 검증한다. 같은 프록시가 클러스터 앱의 LLM 호출 입구도 맡는다. 이 문서는 배포부터 앱 온보딩, CA 교체, 긴급 차단, 롤백, [LLM 게이트웨이](#9-llm-게이트웨이)까지 다룬다. 선언은 `infrastructure/central-egress`와 `argocd/managed/apps/central-egress.yaml`에 있고, 공통 Chart와 `tools/platform.py` 워크로드가 아닌 공통 인프라다.
 
 ## 구성 계약
 
@@ -13,8 +13,11 @@
 | 게이트웨이 설정 | ConfigMap `egress-proxy-config`의 `config.yaml` | Git |
 | 프록시 접속 허용 | 카나리 및 워크로드 namespace에서 공통 Chart의 `egress-proxy=required` 라벨을 가진 Pod | Git, `network-policy.yaml` |
 | 이미지 | `registry.homelab.robinjoon.xyz/apps/agentgateway@sha256:...` | `deployment.yaml`, digest로 고정 |
+| LLM 게이트웨이 주소 | `https://llm.internal:18443/v1` | 프록시 안의 `llm` 게이트웨이, Service에 노출하지 않음 |
+| LLM 벤더 키 | Secret `llm-vendor-keys`의 `openai`, `anthropic` | `central-egress`, SMS로 생성, Git 밖 |
+| 앱 가상 키 | Secret `llm-gateway`의 `LLM_API_KEY` | 각 앱 네임스페이스, Git 밖. 설정에는 SHA-256 해시만 둔다 |
 
-목적지 허용 목록은 없고 포트도 제한하지 않는다. 모든 터널을 복호화하며 인증서 검증을 끄는 설정과 TLS passthrough는 두지 않는다. 클라이언트가 SNI를 보내지 않거나 IP 주소로 접속하면 CONNECT 대상 기준으로 인증서를 발급한다.
+목적지 허용 목록은 없고 포트도 제한하지 않는다. 단, 18443 포트는 LLM 게이트웨이가 쓰므로 외부 호스트의 18443 포트로 가는 터널은 연결에 실패한다. 모든 터널을 복호화하며 인증서 검증을 끄는 설정과 TLS passthrough는 두지 않는다. 클라이언트가 SNI를 보내지 않거나 IP 주소로 접속하면 CONNECT 대상 기준으로 인증서를 발급한다.
 
 검사 인증서의 키 정책은 루트 CA, 발급 CA, 목적지별 리프 모두 ECDSA P-384다. 리프 키 생성은 프록시 포크가 담당하므로 해당 버전의 이미지와 P-384 발급 CA를 함께 준비한다. 앱은 검사 루트를 신뢰하고 프록시는 외부 서버의 체인을 upstream CA 번들로 검증한다. 공개 Ingress 인증서는 [워크로드 HTTPS 계약](../contracts/workload.md#워크로드-https-계약)을 따른다.
 
@@ -140,7 +143,7 @@ kubectl -n central-egress rollout status deployment/egress-proxy
 
 ## 3. 카나리 게이트
 
-앱을 온보딩하기 전에 세 게이트를 모두 통과해야 한다. k3s를 올리거나 네트워크 구현을 바꾼 뒤에도 다시 실행한다. 아래 명령의 변수를 먼저 정한다.
+앱을 온보딩하기 전에 게이트 A·B·C를 모두 통과해야 한다. LLM 게이트웨이 설정을 바꾼 뒤에는 게이트 D도 통과해야 한다. k3s를 올리거나 네트워크 구현을 바꾼 뒤에도 다시 실행한다. 아래 명령의 변수를 먼저 정한다.
 
 ```bash
 CURL_IMAGE=docker.io/curlimages/curl@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
@@ -214,6 +217,55 @@ kubectl -n egress-proxy-canary delete pod curl
 ```
 
 첫 명령은 직접 외부 연결이 막혀 `000`과 0이 아닌 종료 코드를 보여야 한다. 둘째 명령은 목록에 없는 네임스페이스에서 프록시에 닿지 못해 `000`을 보여야 한다.
+
+### 게이트 D: LLM 게이트웨이가 가상 키와 모델을 가린다
+
+카나리 네임스페이스의 Secret `llm-gateway`에 든 카나리 가상 키로 프록시를 거쳐 `llm.internal:18443`을 호출한다. 실제 벤더를 부르므로 요청마다 소액의 요금이 든다. 키는 파일로만 읽고 명령 인자나 출력에 남기지 않는다.
+
+```bash
+kubectl -n egress-proxy-canary run llm --image="$CURL_IMAGE" --restart=Never --overrides='{
+  "spec": {
+    "securityContext": {"runAsNonRoot": true, "runAsUser": 100, "seccompProfile": {"type": "RuntimeDefault"}},
+    "volumes": [
+      {"name": "ca", "secret": {"secretName": "egress-proxy-public-ca"}},
+      {"name": "key", "secret": {"secretName": "llm-gateway"}}
+    ],
+    "containers": [{
+      "name": "llm", "image": "'"$CURL_IMAGE"'", "command": ["sleep", "600"],
+      "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}},
+      "volumeMounts": [
+        {"name": "ca", "mountPath": "/ca", "readOnly": true},
+        {"name": "key", "mountPath": "/key", "readOnly": true}
+      ]
+    }]
+  }
+}'
+kubectl -n egress-proxy-canary wait pod/llm --for=condition=Ready --timeout=120s
+kubectl -n egress-proxy-canary exec llm -- env PROXY="$PROXY" sh -c '
+printf "Authorization: Bearer %s\n" "$(cat /key/LLM_API_KEY)" > /tmp/auth
+URL=https://llm.internal:18443/v1
+post() {
+  curl -sS --proxy "$PROXY" --cacert /ca/ca.crt --max-time 120 -o /dev/null -w "%{http_code}" \
+    -H "Content-Type: application/json" "$@"
+}
+chat() { printf "{\"model\":\"%s\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with OK.\"}]}" "$1"; }
+echo "fast       $(post -H @/tmp/auth -d "$(chat fast)" "$URL/chat/completions")"
+echo "smart      $(post -H @/tmp/auth -d "$(chat smart)" "$URL/chat/completions")"
+echo "no-key     $(post -d "$(chat fast)" "$URL/chat/completions")"
+echo "gpt-6-luna $(post -H @/tmp/auth -d "$(chat gpt-6-luna)" "$URL/chat/completions")"
+echo "research   $(post -H @/tmp/auth -d "{\"model\":\"research\",\"input\":\"Reply with OK.\"}" "$URL/responses")"
+rm -f /tmp/auth'
+kubectl -n egress-proxy-canary delete pod llm
+```
+
+| 줄 | 요청 | 기대 결과 |
+| --- | --- | --- |
+| `fast`, `smart` | 가상 키를 붙인 `POST /v1/chat/completions` | 200 |
+| `no-key` | 가상 키가 없는 같은 요청 | 401 |
+| `gpt-6-luna` | 실제 모델 이름을 직접 지정한 요청 | 404. 실제 모델은 별칭으로만 부를 수 있다 |
+| `research` | 가상 키를 붙인 `POST /v1/responses` | 200 |
+
+`000`이면 TLS나 프록시 연결이 실패한 것이므로 6절의 지표로 새 설정이 적용됐는지 먼저 확인한다. 200이어야 할 요청이 실패하면 프록시 로그에서 벤더의 응답 코드를 찾는다. 결과가 하나라도 다르면 LLM을 쓰는 앱의 전환을 멈춘다.
 
 ## 4. 공통 앱 설정과 호환 예외
 
@@ -350,6 +402,66 @@ kubectl -n central-egress create secret generic egress-proxy-dynamic-ca \
 
 CA 번들을 되돌릴 때 `blockedRoots`를 줄이거나 기본 번들로 바꾸지 않는다. `git revert`는 차단 목록을 줄이지 않는 커밋에만 쓴다.
 
+## 9. LLM 게이트웨이
+
+클러스터 앱은 OpenAI 형식으로 `https://llm.internal:18443/v1`을 호출한다. 공통 Chart가 넣은 `HTTPS_PROXY`를 그대로 쓰며 `llm.internal`은 `NO_PROXY`에 없다. 프록시는 `CONNECT llm.internal:18443`을 받으면 프로세스 안에서 18443 포트의 `llm` 게이트웨이로 다시 들어가, 검사 CA로 `llm.internal` 인증서를 발급해 TLS를 끝낸다. 그다음 앱 가상 키를 확인하고, 별칭을 실제 모델로 바꾸고, 벤더 형식으로 변환한 뒤 벤더 키를 붙여 OpenAI나 Anthropic으로 보낸다. 벤더로 나가는 연결도 upstream CA 번들로 검증한다.
+
+| 앱이 보내는 `model` | 경로 | 실제 모델 |
+| --- | --- | --- |
+| `fast` | `POST /v1/chat/completions` | `gpt-6-luna`, 장애 시 `claude-haiku-5-5` |
+| `smart` | `POST /v1/chat/completions` | `claude-sonnet-5-5`, 장애 시 `gpt-6.2-sol` |
+| `research` | `POST /v1/responses` | `gpt-6.2-sol` 고정 |
+
+네 실제 모델은 `visibility: internal`이라 이름을 직접 지정하면 404를 돌려준다. 각 실제 모델은 429, 5xx 응답이나 연결 실패를 받으면 1시간 동안 제외되고, 그동안 같은 별칭의 요청은 2순위 모델로 간다. 연결 실패는 프록시가 만든 503·504 응답으로 판정한다. 제외를 일으킨 첫 요청은 그대로 앱에 실패로 돌아오므로 앱이 한 번 재시도한다. 프록시에는 재시도 정책을 두지 않는다. 성공 없이 다시 제외되면 제외 시간이 2시간, 3시간으로 늘어나고, 한 번 성공하면 1시간으로 돌아간다. 두 모델이 모두 제외되면 제외된 모델로라도 보낸다.
+
+443 포트를 쓰지 않는 이유가 있다. CONNECT 재진입은 대상 포트로 바인드를 고르므로 443 게이트웨이를 두면 지금 내부 와일드카드 바인드가 처리하는 외부 HTTPS가 모두 그 게이트웨이로 넘어간다. 게이트웨이는 Pod 안에서 18443 포트를 열지만 Service, 컨테이너 포트, NetworkPolicy에는 넣지 않는다. NetworkPolicy가 다른 Pod의 직접 접속을 막는다. Kubernetes는 노드와 Pod 사이 트래픽을 항상 허용하므로 노드에서는 닿을 수 있지만, 이때도 가상 키가 없으면 401이다.
+
+### 벤더 키 준비
+
+벤더 키는 `central-egress` 네임스페이스의 Secret `llm-vendor-keys`에 `openai`, `anthropic` 두 항목으로 둔다. 운영자가 SMS에서 만들며 Git과 문서에 값을 남기지 않는다. 프록시는 이 Secret을 `/var/run/secrets/llm-keys`에 읽기 전용으로 마운트하고, `optional`로 두지 않는다.
+
+설정을 병합하기 전에 Secret이 있는지 항목 이름과 크기로만 확인한다. 값은 출력하지 않는다.
+
+```bash
+kubectl -n central-egress describe secret llm-vendor-keys
+```
+
+`Data` 아래에 `anthropic`과 `openai`가 있어야 한다. Secret 없이 병합하면 새 Pod가 볼륨을 마운트하지 못해 `ContainerCreating`에 머물고 롤아웃이 멈춘다. 이전 Pod는 `maxUnavailable: 0` 때문에 남아 이전 설정으로 계속 동작한다.
+
+**`llm-vendor-keys`를 지우거나 `openai`·`anthropic` 항목을 빼면 다음에 시작하는 프록시 Pod가 뜨지 못하고, 그 Pod로 바뀌는 순간 프록시를 쓰는 모든 앱의 외부 통신이 멈춘다.** Secret이 없으면 볼륨을 마운트하지 못하고, 항목이 없으면 프록시가 시작할 때 키 파일을 읽지 못해 종료한다. 실행 중인 Pod는 영향을 받지 않으므로 문제는 Pod 재시작, 노드 재부팅, 6절의 긴급 전환처럼 이전 Pod를 먼저 멈추는 순간에 드러난다. 값을 빈 문자열로 바꾸면 시작은 되지만 해당 벤더 호출이 인증 오류로 실패한다.
+
+벤더 키를 바꿀 때는 SMS에서 값을 수정하고 6절의 지표로 재적재를 확인한 뒤 게이트 D를 다시 실행한다.
+
+### 설정 반영과 재적재
+
+LLM 설정도 다른 설정과 같이 `Git → Argo CD → kubelet 볼륨 갱신 → 게이트웨이 재적재` 순서로 반영된다. 실행 중인 프록시는 새 설정이나 키 파일을 읽지 못하면 이전 설정을 그대로 유지한다. Pod는 `Ready`로 남으므로 6절의 `config_synchronized`와 로그로 적용 여부를 확인하고 게이트 D를 실행한다. Deployment에 키 볼륨을 처음 추가하는 롤아웃에서는 이전 Pod에 키 볼륨이 없어 새 설정을 읽지 못하고 `failed to reload` 로그를 남길 수 있다. 이 로그는 새 Pod가 준비되면 사라지므로 새 Pod의 지표로 판단한다.
+
+잘못된 설정은 실행 중인 Pod에서는 거부되지만, 그 설정으로 새로 시작하는 Pod는 뜨지 못한다. 그래서 LLM 설정을 바꾼 커밋은 병합 전에 실제 이미지로 설정 검증과 시작을 시험한다. 포크의 `tools/verify_headless_image.sh`가 `HARNESS_CONFIG_REVISION`에 고정한 하네스 설정으로 이 시험을 한다. 시작할 때 키 파일을 읽으므로 스크립트도 `/var/run/secrets/llm-keys`에 시험용 `openai`, `anthropic` 파일을 마운트해야 한다.
+
+### 앱 가상 키 발급
+
+앱마다 32바이트 이상의 무작위 키를 하나씩 만든다. 원문은 앱 네임스페이스의 Secret `llm-gateway`에 `LLM_API_KEY`로만 두고, `config.yaml`의 `llm.policies.apiKey.keys`에는 SHA-256 해시와 앱 이름만 넣는다. 앱은 이 값을 `Authorization: Bearer` 헤더로 보낸다. 앱이 Secret을 환경변수로 읽게 하는 설정은 [워크로드 계약](../contracts/workload.md)의 Secret 참조를 따른다.
+
+```bash
+umask 077
+dir=$(mktemp -d)
+openssl rand -hex 32 | tr -d '\n' > "$dir/LLM_API_KEY"
+kubectl -n <app-namespace> create secret generic llm-gateway --from-file=LLM_API_KEY="$dir/LLM_API_KEY"
+printf 'sha256:%s\n' "$(shasum -a 256 < "$dir/LLM_API_KEY" | cut -d' ' -f1)"
+rm -rf "$dir"
+```
+
+출력된 해시를 `keyHash`로, 앱 이름을 `metadata.app`으로 추가해 병합한다. 키를 폐기할 때는 해당 항목을 설정에서 지우고 반영을 확인한 뒤 Secret을 지운다. 지금 등록된 키는 다음 두 개다.
+
+| `metadata.app` | Secret 위치 | 용도 |
+| --- | --- | --- |
+| `scraping-platform` | `scraping-platform` 네임스페이스의 `llm-gateway` | 앱 호출 |
+| `canary` | `egress-proxy-canary` 네임스페이스의 `llm-gateway` | 게이트 D |
+
+### 되돌리기
+
+LLM 설정은 해당 커밋을 `git revert`해 되돌린다. 키 볼륨이 Deployment에 남아 있는 동안에는 `llm-vendor-keys`를 지우지 않는다. 설정과 볼륨이 모두 빠진 새 Pod가 준비된 뒤에 Secret을 정리한다.
+
 ## 제약
 
 - 복제본이 하나이고 노드가 하나여서 고가용성이 없다. 긴급 전환 중에는 프록시를 쓰는 앱의 외부 연결이 끊긴다.
@@ -357,3 +469,4 @@ CA 번들을 되돌릴 때 `blockedRoots`를 줄이거나 기본 번들로 바�
 - `simple-k3s-harness.dev/workload` 라벨 때문에 `shared-db-app`도 두 네임스페이스에 복제된다. 프록시 Pod는 이 Secret을 마운트하지 않고 ServiceAccount 토큰도 받지 않는다.
 - 접근 로그에서 `http.path`를 지웠지만 접속 호스트는 남는다. 복호화한 본문과 헤더는 기본 로그에 기록하지 않는다.
 - 클러스터가 단일 스택이면 IPv6 목적지는 연결에 실패한다. DNS는 IPv4를 먼저 쓰고 A 레코드가 없을 때만 AAAA를 쓴다.
+- LLM 벤더 키도 이 Pod 하나에 있다. 프록시가 이미 모든 앱의 복호화한 요청을 보므로 신뢰 범위는 거의 넓어지지 않지만, 프록시가 멈추면 LLM 호출도 함께 멈춘다.

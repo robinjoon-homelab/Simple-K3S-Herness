@@ -71,6 +71,10 @@ spec:
             - name: upstream-ca
               mountPath: /etc/egress-proxy/upstream-ca
               readOnly: true
+            # LLM 벤더 키. 운영자가 SMS로 만들며 Git에는 없다.
+            - name: llm-keys
+              mountPath: /var/run/secrets/llm-keys
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -84,6 +88,11 @@ spec:
         - name: upstream-ca
           configMap:
             name: egress-proxy-upstream-ca
+        # optional로 두지 않는다. Secret이 없으면 새 Pod가 키 없는 설정으로 뜨는 대신 ContainerCreating에 머문다.
+        - name: llm-keys
+          secret:
+            secretName: llm-vendor-keys
+            defaultMode: 0440
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi

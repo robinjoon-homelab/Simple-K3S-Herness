@@ -33,3 +33,106 @@ data:
                     policies:
                       backendTLS:
                         root: /etc/egress-proxy/upstream-ca/ca-bundle.pem
+    # 앱의 LLM 호출 입구다. 앱이 CONNECT llm.internal:18443을 보내면 프록시 안에서 이 게이트웨이로 다시 들어온다.
+    # CONNECT 재진입은 대상 포트로 바인드를 고르므로 443 게이트웨이를 두면 모든 외부 HTTPS가 이쪽으로 바뀐다.
+    # 같은 이유로 외부 호스트의 18443 포트로 가는 터널도 이 게이트웨이가 받아 연결에 실패한다.
+    # 게이트웨이는 Pod의 18443 포트도 열지만 Service와 NetworkPolicy에는 넣지 않는다.
+    gateways:
+      llm:
+        port: 18443
+        listeners:
+          - name: llm
+            hostname: llm.internal
+            protocol: HTTPS
+            tls:
+              mode: dynamicCa
+              cert: /var/run/secrets/egress-proxy/dynamic-ca/issuer.crt
+              key: /var/run/secrets/egress-proxy/dynamic-ca/issuer.key
+    llm:
+      gateways: llm/llm
+      policies:
+        # 앱 가상 키의 원문은 각 앱 네임스페이스의 Secret에만 있다.
+        apiKey:
+          mode: strict
+          keys:
+            - keyHash: "sha256:680fd6c0a3baeeb8fb19c5fff287ee3e46c8f169d311264480c9899fd77246ce"
+              metadata:
+                app: scraping-platform
+            - keyHash: "sha256:d465e3d12c5dab4a92e7a31377dcbc75fef9c9080987a46a7c54a6472a1ece74"
+              metadata:
+                app: canary
+      # 키 파일은 시작할 때 읽는다. 파일이 없으면 프록시가 시작하지 못해 모든 외부 통신이 멈춘다.
+      providers:
+        - name: openai
+          provider: openAI
+          params:
+            apiKey:
+              file: /var/run/secrets/llm-keys/openai
+          defaults:
+            backendTLS:
+              root: /etc/egress-proxy/upstream-ca/ca-bundle.pem
+        - name: anthropic
+          provider: anthropic
+          params:
+            apiKey:
+              file: /var/run/secrets/llm-keys/anthropic
+          defaults:
+            backendTLS:
+              root: /etc/egress-proxy/upstream-ca/ca-bundle.pem
+      # 실제 모델은 virtualModels로만 부른다. 사용자 지정 조건은 기본 판정을 대체하므로 연결 실패도 직접 넣는다.
+      # 연결 실패는 프록시가 만든 503·504 응답으로 보이고, 응답이 없으면 response.code가 없다.
+      models:
+        - name: gpt-6-luna
+          visibility: internal
+          provider:
+            reference: openai
+          health:
+            unhealthyExpression: "!has(response.code) || response.code == 429 || response.code >= 500"
+            eviction:
+              duration: 1h
+        - name: gpt-6.2-sol
+          visibility: internal
+          provider:
+            reference: openai
+          health:
+            unhealthyExpression: "!has(response.code) || response.code == 429 || response.code >= 500"
+            eviction:
+              duration: 1h
+        - name: claude-sonnet-5-5
+          visibility: internal
+          provider:
+            reference: anthropic
+          health:
+            unhealthyExpression: "!has(response.code) || response.code == 429 || response.code >= 500"
+            eviction:
+              duration: 1h
+        - name: claude-haiku-5-5
+          visibility: internal
+          provider:
+            reference: anthropic
+          health:
+            unhealthyExpression: "!has(response.code) || response.code == 429 || response.code >= 500"
+            eviction:
+              duration: 1h
+        - name: research
+          provider:
+            reference: openai
+          params:
+            model: gpt-6.2-sol
+      virtualModels:
+        - name: fast
+          routing:
+            failover:
+              targets:
+                - model: gpt-6-luna
+                  priority: 1
+                - model: claude-haiku-5-5
+                  priority: 2
+        - name: smart
+          routing:
+            failover:
+              targets:
+                - model: claude-sonnet-5-5
+                  priority: 1
+                - model: gpt-6.2-sol
+                  priority: 2

@@ -45,6 +45,7 @@ OpenBao, Spring Cloud Config Server, ARC, DinD 러너 인프라는 운영 범위
 | Secret Manage System | Kubernetes Secrets | 일반 앱용 텍스트 `Opaque` Secret 조회·생성·수정 |
 | 각 앱 | 공유 PostgreSQL | 앱 실행 데이터 저장·조회 |
 | 호환 예외를 제외한 앱 | 중앙 egress 프록시 | 외부 HTTPS를 명시적 CONNECT로 전달하고 프록시가 복호화·재검증 |
+| LLM을 호출하는 앱 | 중앙 egress 프록시 | `llm.internal:18443`에 앱 가상 키와 OpenAI 형식 요청을 보내고, 프록시가 Git 밖 Secret의 벤더 키를 붙여 OpenAI·Anthropic에 전달 |
 
 ## L2 — 실행 단위와 저장소
 
