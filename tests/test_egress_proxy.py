@@ -24,6 +24,15 @@ BLOCKED_FIXTURE = ROOT / "server/tests/fixtures/emsign-ecc-root-g3.pem"
 RUNBOOK = ROOT / "docs/runbooks/egress-proxy.md"
 ISSUER_DIR = "/var/run/secrets/egress-proxy/dynamic-ca"
 UPSTREAM_DIR = "/etc/egress-proxy/upstream-ca"
+LLM_KEYS_DIR = "/var/run/secrets/llm-keys"
+# The CONNECT bind and the internal wildcard bind carry every existing egress tunnel, so adding the
+# LLM gateway must leave their text untouched.
+BINDS_BLOCK_SHA256 = "a0987e465a4e294290fbbfa61ef44d1eeefaad5bc05076e71dc886ebc0c00f44"
+# A custom expression replaces the default 5xx/connection-failure rule, so it lists all three.
+LLM_HEALTH = {
+    "unhealthyExpression": "!has(response.code) || response.code == 429 || response.code >= 500",
+    "eviction": {"duration": "1h"},
+}
 FORBIDDEN_NETWORKS = (
     "10.42.0.1",  # k3s Pod
     "10.43.0.1",  # k3s Service
@@ -76,6 +85,14 @@ def bundled_pem():
     text = BUNDLE.read_text()
     block = text.split("  ca-bundle.pem: |\n", 1)[1]
     return "".join(line[4:] + "\n" for line in block.splitlines())
+
+
+def binds_block(config_text):
+    lines = config_text.splitlines()
+    start = lines.index("binds:")
+    end = next((index for index in range(start + 1, len(lines))
+                if lines[index] and not lines[index].startswith(" ")), len(lines))
+    return "\n".join(lines[start:end]) + "\n"
 
 
 class UpstreamBundleTest(unittest.TestCase):
@@ -343,6 +360,113 @@ class ManifestTest(unittest.TestCase):
     def test_access_log_omits_decrypted_paths(self):
         self.assertEqual(self.config["frontendPolicies"]["accessLog"]["remove"], ["http.path"])
 
+    def test_existing_tunnels_keep_byte_identical_binds(self):
+        block = binds_block(self.config_text)
+        self.assertEqual(hashlib.sha256(block.encode()).hexdigest(), BINDS_BLOCK_SHA256)
+
+    def test_llm_gateway_uses_only_its_dedicated_port(self):
+        self.assertEqual(self.config["gateways"], {"llm": {
+            "port": 18443,
+            "listeners": [{
+                "name": "llm",
+                "hostname": "llm.internal",
+                "protocol": "HTTPS",
+                "tls": {
+                    "mode": "dynamicCa",
+                    "cert": f"{ISSUER_DIR}/issuer.crt",
+                    "key": f"{ISSUER_DIR}/issuer.key",
+                },
+            }],
+        }})
+        # CONNECT re-entry picks a bind by destination port, so a 443 entry would capture all egress.
+        ports = [bind.get("port") for bind in self.config["binds"]]
+        ports += [gateway["port"] for gateway in self.config["gateways"].values()]
+        self.assertNotIn(443, ports)
+        llm = self.config["llm"]
+        self.assertEqual(llm["gateways"], "llm/llm")
+        self.assertNotIn("port", llm)
+        self.assertNotIn("tls", llm)
+        # Re-entry is in-process, so the port stays off the Service, the Pod spec and the NetworkPolicy.
+        service = self.find("Service", "egress-proxy")
+        for exposed in (service["spec"], self.container["ports"], self.policy):
+            self.assertNotIn("18443", json.dumps(exposed))
+
+    def test_llm_providers_are_openai_and_anthropic_with_file_keys(self):
+        providers = self.config["llm"]["providers"]
+        self.assertEqual([(p["name"], p["provider"]) for p in providers],
+                         [("openai", "openAI"), ("anthropic", "anthropic")])
+        for provider in providers:
+            self.assertEqual(provider["params"], {"apiKey": {"file": f"{LLM_KEYS_DIR}/{provider['name']}"}})
+            # The image has no system trust store.
+            self.assertEqual(provider["defaults"],
+                             {"backendTLS": {"root": f"{UPSTREAM_DIR}/{generator.DATA_KEY}"}})
+        self.assertNotIn("gemini", self.config_text.lower())
+
+    def test_apps_can_call_only_virtual_models_and_research(self):
+        llm = self.config["llm"]
+        concrete = {
+            "gpt-6-luna": "openai",
+            "gpt-6.2-sol": "openai",
+            "claude-sonnet-5-5": "anthropic",
+            "claude-haiku-5-5": "anthropic",
+        }
+        models = {model["name"]: model for model in llm["models"]}
+        self.assertEqual(set(models), {*concrete, "research"})
+        for name, provider in concrete.items():
+            self.assertEqual(models[name], {
+                "name": name,
+                "visibility": "internal",
+                "provider": {"reference": provider},
+                "health": LLM_HEALTH,
+            })
+        self.assertEqual(models["research"], {
+            "name": "research",
+            "provider": {"reference": "openai"},
+            "params": {"model": "gpt-6.2-sol"},
+        })
+
+        def failover(name, first, second):
+            return {"name": name, "routing": {"failover": {"targets": [
+                {"model": first, "priority": 1},
+                {"model": second, "priority": 2},
+            ]}}}
+
+        self.assertEqual(llm["virtualModels"], [
+            failover("fast", "gpt-6-luna", "claude-haiku-5-5"),
+            failover("smart", "claude-sonnet-5-5", "gpt-6.2-sol"),
+        ])
+        # The request that hit a 429 returns to the app, and the app retries once.
+        self.assertNotIn("retry", llm["policies"])
+
+    def test_app_keys_are_tracked_only_as_hashes(self):
+        api_key = self.config["llm"]["policies"]["apiKey"]
+        self.assertEqual(api_key["mode"], "strict")
+        self.assertNotIn("location", api_key)
+        keys = api_key["keys"]
+        for key in keys:
+            self.assertEqual(set(key), {"keyHash", "metadata"})
+            self.assertRegex(key["keyHash"], r"^sha256:[0-9a-f]{64}$")
+        self.assertEqual([key["metadata"] for key in keys],
+                         [{"app": "scraping-platform"}, {"app": "canary"}])
+        self.assertEqual(len({key["keyHash"] for key in keys}), len(keys))
+
+    def test_vendor_keys_come_from_a_required_secret_mount(self):
+        mounts = {m["name"]: m for m in self.container["volumeMounts"]}
+        self.assertEqual(mounts["llm-keys"], {"name": "llm-keys", "mountPath": LLM_KEYS_DIR, "readOnly": True})
+        volumes = {v["name"]: v for v in self.pod["volumes"]}
+        self.assertEqual(volumes["llm-keys"], {
+            "name": "llm-keys",
+            "secret": {"secretName": "llm-vendor-keys", "defaultMode": 0o440},
+        })
+        self.assertEqual(volumes["dynamic-ca"]["secret"]["defaultMode"], 0o440)
+
+    def test_every_file_the_config_reads_is_mounted(self):
+        mount_paths = [m["mountPath"] for m in self.container["volumeMounts"]]
+        paths = set(re.findall(r"\b(?:cert|key|root|file): (/\S+)", self.config_text))
+        self.assertGreaterEqual(len(paths), 5)
+        for path in paths:
+            self.assertTrue(any(path.startswith(f"{mount}/") for mount in mount_paths), path)
+
     def test_only_canary_and_managed_workload_pods_can_reach_the_proxy(self):
         self.assertEqual(self.policy["podSelector"], {})
         self.assertEqual(self.policy["policyTypes"], ["Ingress", "Egress"])
@@ -427,6 +551,12 @@ class WorkloadBoundaryTest(unittest.TestCase):
         self.assertNotIn("--grace-period=0", runbook)
         self.assertIn("`NODE_EXTRA_CA_CERTS`는 기존 공인 CA 신뢰에 더하는 방식이라 쓰지 않는다", runbook)
         self.assertIn("루트 키 침해", runbook)
+
+    def test_runbook_states_the_llm_gateway_contract(self):
+        runbook = RUNBOOK.read_text()
+        for name in ("llm-vendor-keys", "llm.internal:18443", LLM_KEYS_DIR, "llm-gateway", "LLM_API_KEY",
+                     "게이트 D", "/v1/chat/completions", "/v1/responses", "gpt-6-luna"):
+            self.assertIn(name, runbook)
 
     def test_runbook_states_the_ci_release_path(self):
         runbook = RUNBOOK.read_text()
