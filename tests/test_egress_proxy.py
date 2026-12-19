@@ -411,7 +411,8 @@ class ManifestTest(unittest.TestCase):
             "claude-haiku-5-5": "anthropic",
         }
         models = {model["name"]: model for model in llm["models"]}
-        self.assertEqual(set(models), {*concrete, "research"})
+        self.assertEqual(len(models), len(llm["models"]))
+        self.assertEqual({name for name in models if "*" not in name}, {*concrete, "research"})
         for name, provider in concrete.items():
             self.assertEqual(models[name], {
                 "name": name,
@@ -436,6 +437,24 @@ class ManifestTest(unittest.TestCase):
         ])
         # 429를 받은 그 요청은 앱에 실패로 돌아가고, 앱이 한 번 재시도한다.
         self.assertNotIn("retry", llm["policies"])
+
+    def test_direct_routes_keep_native_ids_and_strip_only_the_provider_prefix(self):
+        models = {model["name"]: model for model in self.config["llm"]["models"]}
+        openai_patterns = {
+            "gpt-*", "chat-*", "chatgpt-*", "o1*", "o3*", "o4*", "text-embedding-*",
+            "omni-moderation-*", "whisper-*", "tts-*", "dall-e-*", "ft:*",
+        }
+        expected = {name: {"name": name, "provider": {"reference": "openai"}}
+                    for name in openai_patterns}
+        expected["claude-*"] = {"name": "claude-*", "provider": {"reference": "anthropic"}}
+        for provider in ("openai", "anthropic"):
+            qualified = f"{provider}/*"
+            expected[qualified] = {
+                "name": qualified,
+                "provider": {"reference": provider},
+                "transformation": {"model": f'llmRequest.model.stripPrefix("{provider}/")'},
+            }
+        self.assertEqual({name: model for name, model in models.items() if "*" in name}, expected)
 
     def test_app_keys_are_tracked_only_as_hashes(self):
         api_key = self.config["llm"]["policies"]["apiKey"]
