@@ -79,11 +79,11 @@ data:
           defaults:
             backendTLS:
               root: /etc/egress-proxy/upstream-ca/ca-bundle.pem
-      # 실제 모델은 virtualModels로만 부른다. 사용자 지정 조건은 기본 판정을 대체하므로 연결 실패도 직접 넣는다.
+      # 앱은 실제 모델을 이름으로 직접 부를 수 있고, virtualModels는 장애 전환 프리셋이다.
+      # 사용자 지정 조건은 기본 판정을 대체하므로 연결 실패도 직접 넣는다.
       # 연결 실패는 프록시가 만든 503·504 응답으로 보이고, 응답이 없으면 response.code가 없다.
       models:
         - name: gpt-6-luna
-          visibility: internal
           provider:
             reference: openai
           health:
@@ -91,7 +91,6 @@ data:
             eviction:
               duration: 1h
         - name: gpt-6.2-sol
-          visibility: internal
           provider:
             reference: openai
           health:
@@ -99,7 +98,6 @@ data:
             eviction:
               duration: 1h
         - name: claude-sonnet-5-5
-          visibility: internal
           provider:
             reference: anthropic
           health:
@@ -107,7 +105,6 @@ data:
             eviction:
               duration: 1h
         - name: claude-haiku-5-5
-          visibility: internal
           provider:
             reference: anthropic
           health:
