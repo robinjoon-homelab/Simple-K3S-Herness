@@ -67,10 +67,6 @@
             "value": "U0CU9S62ELA"
           },
           {
-            "name": "MAILBOX_RELAY_CHANNELS",
-            "value": "planning"
-          },
-          {
             "name": "MAILBOX_DOT_KEY",
             "secretKeyRef": {
               "name": "agent-mailbox-runtime.env",
