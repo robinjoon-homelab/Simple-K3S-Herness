@@ -24,6 +24,125 @@
           {
             "name": "JDK_JAVA_OPTIONS",
             "value": "-Xms64m -Xmx256m -XX:ActiveProcessorCount=2"
+          },
+          {
+            "name": "MAILBOX_MODE",
+            "value": "live"
+          },
+          {
+            "name": "DB_PORT",
+            "secretKeyRef": {
+              "name": "shared-db-app",
+              "key": "port"
+            }
+          },
+          {
+            "name": "SPRING_DATASOURCE_URL",
+            "value": "jdbc:postgresql://$(DB_HOST):$(DB_PORT)/agent_mailbox"
+          },
+          {
+            "name": "SPRING_DATASOURCE_USERNAME",
+            "secretKeyRef": {
+              "name": "shared-db-app",
+              "key": "username"
+            }
+          },
+          {
+            "name": "SPRING_DATASOURCE_PASSWORD",
+            "secretKeyRef": {
+              "name": "shared-db-app",
+              "key": "password"
+            }
+          },
+          {
+            "name": "MAILBOX_SLACK_TEAM_ID",
+            "value": "T0CS7RVR1GQ"
+          },
+          {
+            "name": "MAILBOX_SLACK_ALLOWED_USERS",
+            "value": "U0CR789Q6TD"
+          },
+          {
+            "name": "MAILBOX_SLACK_CHANNELS",
+            "value": "planning=C0CU3TLU7K5"
+          },
+          {
+            "name": "MAILBOX_SLACK_ORCA_USER_ID",
+            "value": "U0CU9S62ELA"
+          },
+          {
+            "name": "MAILBOX_RELAY_CHANNELS",
+            "value": "planning"
+          },
+          {
+            "name": "MAILBOX_DOT_KEY",
+            "secretKeyRef": {
+              "name": "agent-mailbox-runtime.env",
+              "key": "MAILBOX_DOT_KEY"
+            }
+          },
+          {
+            "name": "MAILBOX_SLACK_DOT_APP_TOKEN",
+            "secretKeyRef": {
+              "name": "agent-mailbox-slack",
+              "key": "MAILBOX_SLACK_DOT_APP_TOKEN"
+            }
+          },
+          {
+            "name": "MAILBOX_SLACK_DOT_BOT_TOKEN",
+            "secretKeyRef": {
+              "name": "agent-mailbox-slack",
+              "key": "MAILBOX_SLACK_DOT_BOT_TOKEN"
+            }
+          },
+          {
+            "name": "MAILBOX_MUSE_KEY",
+            "secretKeyRef": {
+              "name": "agent-mailbox-runtime.env",
+              "key": "MAILBOX_MUSE_KEY"
+            }
+          },
+          {
+            "name": "MAILBOX_SLACK_MUSE_APP_TOKEN",
+            "secretKeyRef": {
+              "name": "agent-mailbox-slack",
+              "key": "MAILBOX_SLACK_MUSE_APP_TOKEN"
+            }
+          },
+          {
+            "name": "MAILBOX_SLACK_MUSE_BOT_TOKEN",
+            "secretKeyRef": {
+              "name": "agent-mailbox-slack",
+              "key": "MAILBOX_SLACK_MUSE_BOT_TOKEN"
+            }
+          },
+          {
+            "name": "MAILBOX_PICKLE_KEY",
+            "secretKeyRef": {
+              "name": "agent-mailbox-runtime.env",
+              "key": "MAILBOX_PICKLE_KEY"
+            }
+          },
+          {
+            "name": "MAILBOX_SLACK_PICKLE_APP_TOKEN",
+            "secretKeyRef": {
+              "name": "agent-mailbox-slack",
+              "key": "MAILBOX_SLACK_PICKLE_APP_TOKEN"
+            }
+          },
+          {
+            "name": "MAILBOX_SLACK_PICKLE_BOT_TOKEN",
+            "secretKeyRef": {
+              "name": "agent-mailbox-slack",
+              "key": "MAILBOX_SLACK_PICKLE_BOT_TOKEN"
+            }
+          },
+          {
+            "name": "MAILBOX_RELAY_KEY",
+            "secretKeyRef": {
+              "name": "agent-mailbox-runtime.env",
+              "key": "MAILBOX_RELAY_KEY"
+            }
           }
         ]
       }
@@ -65,5 +184,8 @@
         "mode": "cert-manager"
       }
     }
-  ]
+  ],
+  "database": {
+    "name": "agent_mailbox"
+  }
 }
