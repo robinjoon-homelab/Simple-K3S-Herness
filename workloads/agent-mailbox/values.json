@@ -26,10 +26,6 @@
             "value": "-Xms64m -Xmx256m -XX:ActiveProcessorCount=2"
           },
           {
-            "name": "MAILBOX_MODE",
-            "value": "live"
-          },
-          {
             "name": "DB_PORT",
             "secretKeyRef": {
               "name": "shared-db-app",
