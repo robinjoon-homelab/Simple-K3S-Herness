@@ -12,7 +12,7 @@
         "name": "app",
         "image": {
           "repository": "registry.homelab.robinjoon.xyz/apps/agent-mailbox",
-          "tag": "sha-6fa1292099745ac8fe423852081e6583b9adcc2f-run-50579612769-1"
+          "tag": "sha-6e29bfbb24365d76b132c3da3bc140325f790142-run-50619335298-1"
         },
         "ports": [
           {
