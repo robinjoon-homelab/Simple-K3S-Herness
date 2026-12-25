@@ -53,6 +53,10 @@ Chart가 계약에 따라 다음 리소스를 렌더링한다.
 
 CLI와 배포 요청 API의 `patch`는 배열 전체를 교체한다. 요청량을 바꿀 때는 기존 컨테이너와 이미지 태그를 유지한 채 `workload.containers` 전체를 보낸다.
 
+### 전용 메트릭 포트
+
+Pod에 `metrics`라는 이름의 컨테이너 포트를 하나 선언하면 Alloy가 해당 TCP 포트의 `/actuator/prometheus`를 수집한다. 전용 포트는 Service나 Ingress에 연결하지 않는다. Chart는 이 포트가 있는 앱에만 `platform-metrics` 수신 NetworkPolicy를 만든다. 메트릭 포트는 `monitoring` 네임스페이스에서 `app=alloy`인 Pod에만 허용하고 다른 TCP 포트와 UDP·SCTP는 허용한다. Kubernetes 수신 정책은 허용 범위를 합치므로 기존 수신 정책이 있는 앱에서는 메트릭 포트가 다른 정책으로도 열리는지, 기존 차단 범위가 달라지는지 먼저 확인한다.
+
 ### 워크로드 HTTPS 계약
 
 공통 Chart에 `ingresses`를 선언하면 각 Ingress는 `tls.mode: cert-manager`를 반드시 지정해야 하며 Ingress class는 `traefik`으로 고정한다. Ingress를 선언하지 않는 내부 앱은 허용한다. TLS 생략·비활성화나 다른 Ingress class로 HTTP 앱 응답을 허용하는 구성은 검증에 실패한다.

@@ -1,0 +1,42 @@
+{{- $metrics := 0 }}
+{{- range .Values.workload.containers }}
+  {{- range .ports }}
+    {{- if eq .name "metrics" }}
+      {{- if $metrics }}{{ fail "only one metrics port is allowed per Pod" }}{{ end }}
+      {{- $metrics = int .containerPort }}
+      {{- if or (lt $metrics 1) (gt $metrics 65535) }}{{ fail "metrics port must be between 1 and 65535" }}{{ end }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- if $metrics }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: platform-metrics
+  namespace: {{ .Values.metadata.namespace | quote }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Values.metadata.name | quote }}
+  policyTypes: [Ingress]
+  ingress:
+    # 수신 정책을 처음 적용해도 메트릭 외의 기존 통신은 유지한다.
+    - ports:
+        {{- if gt $metrics 1 }}
+        - {protocol: TCP, port: 1, endPort: {{ sub $metrics 1 }}}
+        {{- end }}
+        {{- if lt $metrics 65535 }}
+        - {protocol: TCP, port: {{ add $metrics 1 }}, endPort: 65535}
+        {{- end }}
+        - {protocol: UDP}
+        - {protocol: SCTP}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app: alloy
+      ports:
+        - {protocol: TCP, port: {{ $metrics }}}
+{{- end }}
