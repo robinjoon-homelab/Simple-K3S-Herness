@@ -3,6 +3,7 @@ import shutil
 import unittest
 from pathlib import Path
 
+from tests.test_common_egress import render
 from tests.test_traefik_policy import parse_yaml_documents
 
 
@@ -12,11 +13,24 @@ CONFIG = (MONITORING / "config.alloy").read_text()
 
 
 class MonitoringTest(unittest.TestCase):
+    def test_kubelet_filter_preserves_cadvisor_and_scrape_health(self):
+        rules = CONFIG.split('prometheus.relabel "kubelet" {', 1)[1]
+        pattern = re.compile(re.search(r'regex\s*=\s*"([^"]+)"', rules)[1])
+        for name in ("kubelet;up", "kubelet;scrape_samples_scraped",
+                     "kubelet;kubelet_volume_stats_available_bytes",
+                     "cadvisor;container_cpu_usage_seconds_total",
+                     "cadvisor;container_memory_working_set_bytes", "cadvisor;up"):
+            self.assertIsNotNone(pattern.fullmatch(name))
+        for name in ("kubelet;apiserver_request_duration_seconds_bucket",
+                     "kubelet;etcd_request_duration_seconds_bucket"):
+            self.assertIsNone(pattern.fullmatch(name))
+
     def test_sensitive_lines_are_dropped(self):
-        stage = CONFIG.split("stage.drop {", 1)[1].split("}", 1)[0]
+        stage = CONFIG.split("stage.drop {", 1)[1].split("drop_counter_reason", 1)[0]
         pattern = re.compile(re.search(r"expression\s*=\s*`([^`]+)`", stage)[1])
         for line in ("Authorization: Bearer dummy", "access_token=dummy",
-                     "Cookie: sid=dummy", "SET-COOKIE: sid=dummy", "GET /?key=dummy"):
+                     "Cookie: sid=dummy", "SET-COOKIE: sid=dummy", "GET /?key=dummy",
+                     "X-Private: dummy", "headers={}", "password=dummy"):
             self.assertRegex(line, pattern)
         self.assertNotRegex("GET /health 200", pattern)
         self.assertIn('values = ["namespace", "pod", "container", "service", "job"]', CONFIG)
@@ -24,13 +38,25 @@ class MonitoringTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("helm"), "helm CLI is required")
     def test_log_access_is_namespaced(self):
         resources = parse_yaml_documents((MONITORING / "alloy.yaml").read_text())
-        role, = [r for r in resources if r["kind"] == "Role"]
-        self.assertEqual(role["metadata"]["namespace"], "deploy-api")
-        self.assertIn("pods/log", role["rules"][0]["resources"])
+        roles = {r["metadata"]["name"]: r["rules"] for r in resources if r["kind"] == "ClusterRole"}
+        self.assertEqual(roles["monitoring-log-reader"], [
+            {"apiGroups": [""], "resources": ["pods", "pods/log"], "verbs": ["get"]}
+        ])
         for resource in resources:
-            if resource["kind"] == "ClusterRole":
-                for rule in resource["rules"]:
-                    self.assertTrue(set(rule["resources"]) <= {"pods", "namespaces", "nodes/metrics"})
-                    self.assertTrue(set(rule["verbs"]) <= {"list", "watch", "get"})
+            if resource["kind"] == "ClusterRoleBinding":
+                self.assertNotEqual(resource["roleRef"]["name"], "monitoring-log-reader")
+        for rule in roles["monitoring-alloy"]:
+            self.assertTrue(set(rule["resources"]) <= {"pods", "namespaces", "nodes/metrics"})
+            self.assertTrue(set(rule["verbs"]) <= {"list", "watch", "get"})
+        for app in ["deploy-api", "new-app"]:
+            result = render(app)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            binding, = [r for r in parse_yaml_documents(result.stdout) if r["kind"] == "RoleBinding"]
+            self.assertEqual(binding["metadata"]["namespace"], app)
+            self.assertEqual(binding["roleRef"]["name"], "monitoring-log-reader")
+            self.assertEqual(binding["subjects"], [
+                {"kind": "ServiceAccount", "name": "alloy", "namespace": "monitoring"}
+            ])
         self.assertIn("__meta_kubernetes_namespace_label_simple_k3s_harness_dev_workload", CONFIG)
-        self.assertIn("deploy-api;deploy-api;app", CONFIG)
+        self.assertIn("storage-system|central-egress|egress-proxy-canary", CONFIG)
+        self.assertIn('"keepequal"', CONFIG)

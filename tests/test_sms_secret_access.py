@@ -69,7 +69,7 @@ class SmsSecretAccessTest(unittest.TestCase):
         result = render_chart(values)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("serviceAccountName:", result.stdout)
-        self.assertNotIn("kind: ServiceAccount", result.stdout)
+        self.assertNotIn("ServiceAccount", [r["kind"] for r in parse_yaml_documents(result.stdout)])
 
     def test_service_account_scalar_like_name_is_preserved(self):
         values = json.loads(json.dumps(self.values))

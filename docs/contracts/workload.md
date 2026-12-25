@@ -39,7 +39,7 @@ Chart가 계약에 따라 다음 리소스를 렌더링한다.
 
 워크로드 계약에는 컨테이너 이미지/포트, replicas, 기존 registry Secret을 가리키는 `imagePullSecrets`, 환경변수와 ConfigMap·Secret 참조, 볼륨·마운트, 서비스·Ingress·TLS, 논리적 database 이름이 포함된다. Database 워크로드의 `DB_HOST`는 플랫폼 예약 이름이며 워크로드 values에서 직접 정의할 수 없다. StatefulSet, DaemonSet, CronJob, 임의 raw manifest, existing-secret TLS 모드는 공식 계약이 아니다.
 
-`workload.serviceAccountName`은 선택 항목이며 같은 namespace에 이미 존재하는 ServiceAccount 이름을 받는다. 생략하면 Kubernetes 기본 ServiceAccount를 사용한다. Chart는 ServiceAccount나 RBAC를 만들지 않으며 필요한 권한은 별도 인프라 선언으로 관리한다. SMS의 연결은 [SMS 외부 계약](sms.md#kubernetes-secret-접근-권한)을 따른다.
+`workload.serviceAccountName`은 선택 항목이며 같은 namespace에 이미 존재하는 ServiceAccount 이름을 받는다. 생략하면 Kubernetes 기본 ServiceAccount를 사용한다. 앱의 ServiceAccount와 권한은 별도 인프라 선언으로 관리한다. Chart는 각 앱 네임스페이스에 수집기 전용 RoleBinding을 만든다. 이 바인딩으로 `monitoring/alloy` ServiceAccount가 해당 네임스페이스의 Pod와 로그를 읽는다. SMS의 연결은 [SMS 외부 계약](sms.md#kubernetes-secret-접근-권한)을 따른다.
 
 `imagePullSecrets`는 Secret 이름만 받는다. 레지스트리 사용자 이름, 비밀번호, 토큰은 values에 저장하지 않으며, 워크로드는 Reflector가 미리 복제한 `registry-credentials` Secret의 이름만 참조한다.
 
@@ -127,7 +127,7 @@ AI 에이전트는 구성 변경에 `release.py`를 사용하지 않고, 앱 CI�
 
 `homelab-workloads` AppProject는 소스 저장소를 이 저장소 URL(`https://github.com/robinjoon-homelab/Simple-K3S-Herness.git`)로 제한한다. 대상 서버는 기본 Kubernetes API 서버이며 앱마다 namespace가 달라 destinations의 `namespace: "*"`는 유지한다. 이는 모든 namespace에 임의로 배포한다는 운영 목표가 아니라, Child Application의 앱별 namespace를 하나의 Project에서 수용하기 위한 설정이다.
 
-워크로드 Project는 Namespace 생성과 공통 Chart가 직접 만드는 Deployment, Service, ConfigMap, Ingress, cert-manager Certificate, CNPG Database를 허용한다. Argo CD 리소스 트리에서 컨트롤러가 만든 하위 리소스를 확인할 수 있도록 ReplicaSet, Pod, Secret, CertificateRequest, Order, Challenge도 허용한다. 공통 외부 접속 정책을 렌더링하는 `NetworkPolicy`도 허용한다. 이 하위 리소스들은 JSON 계약이 직접 생성하지 않는다. 기존 앱별 Traefik Middleware의 조회·정리를 위해 해당 허용 항목은 유지하지만 공통 Chart가 새 Middleware를 생성하지는 않는다.
+워크로드 Project는 Namespace 생성과 공통 Chart가 직접 만드는 Deployment, Service, ConfigMap, Ingress, cert-manager Certificate, CNPG Database를 허용한다. Argo CD 리소스 트리에서 컨트롤러가 만든 하위 리소스를 확인할 수 있도록 ReplicaSet, Pod, Secret, CertificateRequest, Order, Challenge도 허용한다. 공통 외부 접속 정책의 `NetworkPolicy`와 수집기용 `RoleBinding`도 허용한다. 이 하위 리소스들은 JSON 계약이 직접 생성하지 않는다. 기존 앱별 Traefik Middleware의 조회·정리를 위해 해당 허용 항목은 유지하지만 공통 Chart가 새 Middleware를 생성하지는 않는다.
 
 공유 CNPG Cluster, zot 레지스트리, Tailscale Operator·Connector, 공용 Traefik HTTPS 정책 같은 인프라 리소스는 `default` Project의 인프라 Application과 Root Application이 관리하며, 워크로드 Project에는 이 리소스의 생성 권한을 주지 않는다. `platform/defaults.json`은 모든 앱 values보다 먼저 병합되고 워크로드 계약에서는 덮어쓸 수 없다.
 

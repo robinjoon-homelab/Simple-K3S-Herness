@@ -34,7 +34,17 @@ prometheus.scrape "kubelet" {
 		ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
 	}
 	scrape_interval = "30s"
-	forward_to      = [prometheus.remote_write.nas.receiver]
+	forward_to      = [prometheus.relabel.kubelet.receiver]
+}
+
+// k3s의 kubelet 엔드포인트에는 API 서버와 etcd 지표도 섞여 있다.
+prometheus.relabel "kubelet" {
+	rule {
+		source_labels = ["job", "__name__"]
+		regex         = "cadvisor;.*|kubelet;(up|scrape_.*|kubelet_.*)"
+		action        = "keep"
+	}
+	forward_to = [prometheus.remote_write.nas.receiver]
 }
 
 discovery.kubernetes "pods" {
@@ -136,8 +146,14 @@ discovery.relabel "logs" {
 	targets = discovery.relabel.apps.output
 
 	rule {
-		source_labels = ["namespace", "service", "container"]
-		regex         = "deploy-api;deploy-api;app"
+		source_labels = ["service"]
+		target_label  = "namespace"
+		action        = "keepequal"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_controller_kind"]
+		regex         = "ReplicaSet"
 		action        = "keep"
 	}
 
@@ -154,8 +170,20 @@ loki.source.kubernetes "apps" {
 
 loki.process "safe" {
 	stage.drop {
-		expression          = `(?i)(authorization|bearer|cookie|token|password|passwd|secret|api[-_ ]?key|credential|session|private[-_ ]?key|github_pat_|gh[pousr]_|sk-|eyJ[A-Za-z0-9_-]+\.|https?://[^/ ]+@|\?[^ ]+=)`
+		expression          = `(?i)(authorization|bearer|basic\s+[\w+/=]+|cookie|token|header|x-[-\w]+\s*:|user-agent|referer|forwarded|auth[-_ ]?key|access[-_ ]?key|signature|passphrase|pwd\s*[:=]|-----BEGIN|[a-z0-9_+/=-]{40,}|password|passwd|secret|api[-_ ]?key|credential|session|private[-_ ]?key|github_pat_|gh[pousr]_|sk-|eyJ[A-Za-z0-9_-]+\.|https?://[^/ ]+@|\?[^ ]+=)`
 		drop_counter_reason = "sensitive"
+	}
+
+	// Loki의 7일 제한에 전송 여유 1분을 두고, 오래된 줄이 새 배치에 섞이지 않게 한다.
+	stage.drop {
+		older_than          = "167h59m"
+		drop_counter_reason = "expired"
+	}
+
+	// 요청 경로와 URL은 본문에서도 지운다.
+	stage.replace {
+		expression = `(?i)([a-z][a-z0-9+.-]*://[^\s"'<>]+|/[^\s"'<>]*)`
+		replace    = "[경로 생략]"
 	}
 
 	stage.label_keep {
