@@ -62,6 +62,8 @@ spec:
     matchLabels: {app: alloy}
   template:
     metadata:
+      annotations:
+        simple-k3s-harness.dev/nas-outage-test: "reconnect"
       labels: {app: alloy}
     spec:
       serviceAccountName: alloy
@@ -94,3 +96,28 @@ spec:
               - {key: password, path: password}
         - name: data
           persistentVolumeClaim: {claimName: alloy-data}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: alloy-nas-outage-test
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  podSelector:
+    matchLabels: {app: alloy}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [192.168.0.222/32]
+    - to:
+        - ipBlock:
+            cidr: 192.168.0.222/32
+      ports:
+        - {protocol: TCP, port: 1, endPort: 18442}
+        - {protocol: TCP, port: 18444, endPort: 65535}
+        - {protocol: UDP}
+        - {protocol: SCTP}
