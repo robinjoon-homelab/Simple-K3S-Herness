@@ -18,6 +18,10 @@
           {
             "name": "http",
             "containerPort": 8080
+          },
+          {
+            "name": "metrics",
+            "containerPort": 9091
           }
         ],
         "env": [
@@ -63,6 +67,10 @@
               "name": "sms-operator",
               "key": "ADMIN_PASSWORD"
             }
+          },
+          {
+            "name": "SMS_METRICS_ENABLED",
+            "value": "true"
           }
         ],
         "volumeMounts": []

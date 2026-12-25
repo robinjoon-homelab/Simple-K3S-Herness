@@ -86,7 +86,25 @@ class CommonEgressTest(unittest.TestCase):
         result = render("sms", enforce=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         docs = parse_yaml_documents(result.stdout)
-        self.assertFalse(any(x["kind"] == "NetworkPolicy" for x in docs))
+        policy, = [x for x in docs if x["kind"] == "NetworkPolicy"]
+        self.assertEqual(policy["metadata"]["name"], "platform-metrics")
+        self.assertEqual(policy["metadata"]["namespace"], "sms")
+        self.assertNotIn("egress", policy["spec"])
+        self.assertEqual(policy["spec"]["policyTypes"], ["Ingress"])
+        self.assertEqual(policy["spec"]["podSelector"], {"matchLabels": {"app.kubernetes.io/name": "sms"}})
+        other, metrics = policy["spec"]["ingress"]
+        self.assertEqual(other, {"ports": [
+            {"protocol": "TCP", "port": 1, "endPort": 9090},
+            {"protocol": "TCP", "port": 9092, "endPort": 65535},
+            {"protocol": "UDP"}, {"protocol": "SCTP"},
+        ]})
+        self.assertEqual(metrics, {
+            "from": [{
+                "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "monitoring"}},
+                "podSelector": {"matchLabels": {"app": "alloy"}},
+            }],
+            "ports": [{"protocol": "TCP", "port": 9091}],
+        })
         self.assertIn("HTTPS_PROXY", result.stdout)
 
     def test_workload_cannot_override_platform_egress_settings(self):
