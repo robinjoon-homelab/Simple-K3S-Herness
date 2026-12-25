@@ -70,11 +70,11 @@
           },
           {
             "name": "BLOG_SYNCHRONIZATION_INTERVAL_MS",
-            "value": "60000"
+            "value": "300000"
           },
           {
             "name": "BLOG_SYNCHRONIZATION_SUCCESS_INTERVAL",
-            "value": "1m"
+            "value": "5m"
           },
           {
             "name": "BLOG_BASE_URL",
