@@ -59,8 +59,7 @@ metadata:
   name: alloy
   namespace: monitoring
 spec:
-  # 운영자가 SMS에서 alloy-nas를 준비한 뒤 한 개만 실행한다.
-  replicas: 0
+  replicas: 1
   strategy: {type: Recreate}
   selector:
     matchLabels: {app: alloy}
