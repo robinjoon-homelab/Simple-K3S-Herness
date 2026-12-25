@@ -30,28 +30,25 @@ subjects:
     namespace: monitoring
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
+kind: ClusterRole
 metadata:
-  name: monitoring-alloy
-  namespace: deploy-api
+  name: monitoring-log-reader
 rules:
   - apiGroups: [""]
     resources: [pods, pods/log]
     verbs: [get]
 ---
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
+apiVersion: v1
+kind: PersistentVolumeClaim
 metadata:
-  name: monitoring-alloy
-  namespace: deploy-api
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: monitoring-alloy
-subjects:
-  - kind: ServiceAccount
-    name: alloy
-    namespace: monitoring
+  name: alloy-data
+  namespace: monitoring
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -78,7 +75,7 @@ spec:
           image: docker.io/grafana/alloy:v1.23.0
           args: [run, --disable-reporting, --storage.path=/data, /etc/alloy/config.alloy]
           resources:
-            requests: {cpu: 100m, memory: 256Mi}
+            requests: {cpu: 100m, memory: 512Mi}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -96,4 +93,4 @@ spec:
             items:
               - {key: password, path: password}
         - name: data
-          emptyDir: {sizeLimit: 2Gi}
+          persistentVolumeClaim: {claimName: alloy-data}
