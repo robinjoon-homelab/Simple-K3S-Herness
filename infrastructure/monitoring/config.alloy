@@ -1,0 +1,182 @@
+prometheus.remote_write "nas" {
+	external_labels = {cluster = "k3s"}
+
+	endpoint {
+		url = "https://192.168.0.222:18443/api/v1/write"
+
+		basic_auth {
+			username      = "alloy"
+			password_file = "/etc/nas/password"
+		}
+
+		tls_config {
+			ca_file = "/etc/alloy/nas-ca.crt"
+		}
+	}
+}
+
+prometheus.scrape "alloy" {
+	targets         = [{"__address__" = "127.0.0.1:12345"}]
+	job_name        = "alloy"
+	scrape_interval = "30s"
+	forward_to      = [prometheus.remote_write.nas.receiver]
+}
+
+prometheus.scrape "kubelet" {
+	targets = [
+		{"__address__" = "192.168.0.195:10250", "job" = "kubelet"},
+		{"__address__" = "192.168.0.195:10250", "job" = "cadvisor", "__metrics_path__" = "/metrics/cadvisor"},
+	]
+	scheme            = "https"
+	bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+	tls_config {
+		ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+	}
+	scrape_interval = "30s"
+	forward_to      = [prometheus.remote_write.nas.receiver]
+}
+
+discovery.kubernetes "pods" {
+	role = "pod"
+
+	attach_metadata {
+		namespace = true
+	}
+}
+
+discovery.relabel "running" {
+	targets = discovery.kubernetes.pods.targets
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_phase", "__meta_kubernetes_pod_container_init"]
+		regex         = "Running;false"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_namespace"]
+		target_label  = "namespace"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_name"]
+		target_label  = "pod"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_container_name"]
+		target_label  = "container"
+	}
+}
+
+discovery.relabel "infra" {
+	targets = discovery.relabel.running.output
+
+	rule {
+		source_labels = ["namespace", "container", "__meta_kubernetes_pod_container_port_name"]
+		regex         = "monitoring;(node-exporter|kube-state-metrics);metrics|kube-system;traefik;metrics"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["container"]
+		target_label  = "job"
+	}
+}
+
+prometheus.scrape "infra" {
+	targets = discovery.relabel.infra.output
+	// kube-state-metrics가 제공하는 원본 Pod와 네임스페이스를 유지한다.
+	honor_labels    = true
+	scrape_interval = "30s"
+	forward_to      = [prometheus.remote_write.nas.receiver]
+}
+
+discovery.relabel "apps" {
+	targets = discovery.relabel.running.output
+
+	rule {
+		source_labels = ["__meta_kubernetes_namespace_label_simple_k3s_harness_dev_workload", "__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+		regex         = "true;.+"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["namespace"]
+		regex         = "storage-system|central-egress|egress-proxy-canary"
+		action        = "drop"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+		target_label  = "service"
+	}
+}
+
+discovery.relabel "spring" {
+	targets = discovery.relabel.apps.output
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_container_port_name"]
+		regex         = "metrics"
+		action        = "keep"
+	}
+}
+
+prometheus.scrape "spring" {
+	job_name        = "spring"
+	targets         = discovery.relabel.spring.output
+	metrics_path    = "/actuator/prometheus"
+	scrape_interval = "30s"
+	forward_to      = [prometheus.remote_write.nas.receiver]
+}
+
+discovery.relabel "logs" {
+	targets = discovery.relabel.apps.output
+
+	rule {
+		source_labels = ["namespace", "service", "container"]
+		regex         = "deploy-api;deploy-api;app"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["service"]
+		target_label  = "job"
+	}
+}
+
+loki.source.kubernetes "apps" {
+	targets    = discovery.relabel.logs.output
+	forward_to = [loki.process.safe.receiver]
+}
+
+loki.process "safe" {
+	stage.drop {
+		expression          = `(?i)(authorization|bearer|cookie|token|password|passwd|secret|api[-_ ]?key|credential|session|private[-_ ]?key|github_pat_|gh[pousr]_|sk-|eyJ[A-Za-z0-9_-]+\.|https?://[^/ ]+@|\?[^ ]+=)`
+		drop_counter_reason = "sensitive"
+	}
+
+	stage.label_keep {
+		values = ["namespace", "pod", "container", "service", "job"]
+	}
+	forward_to = [loki.write.nas.receiver]
+}
+
+loki.write "nas" {
+	external_labels = {cluster = "k3s"}
+
+	endpoint {
+		url = "https://192.168.0.222:18443/loki/api/v1/push"
+
+		basic_auth {
+			username      = "alloy"
+			password_file = "/etc/nas/password"
+		}
+
+		tls_config {
+			ca_file = "/etc/alloy/nas-ca.crt"
+		}
+	}
+}
