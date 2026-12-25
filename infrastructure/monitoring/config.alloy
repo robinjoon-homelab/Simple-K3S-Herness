@@ -158,6 +158,12 @@ loki.process "safe" {
 		drop_counter_reason = "sensitive"
 	}
 
+	// Loki의 7일 제한에 전송 여유 1분을 두고, 오래된 줄이 새 배치에 섞이지 않게 한다.
+	stage.drop {
+		older_than          = "167h59m"
+		drop_counter_reason = "expired"
+	}
+
 	stage.label_keep {
 		values = ["namespace", "pod", "container", "service", "job"]
 	}
