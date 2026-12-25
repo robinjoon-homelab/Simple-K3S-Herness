@@ -12,7 +12,7 @@
         "name": "app",
         "image": {
           "repository": "registry.homelab.robinjoon.xyz/apps/agent-docs",
-          "tag": "sha-33da8c38db89dacd3ab55d7bfbd8fedf64a7c9d7-run-50657883429-2"
+          "tag": "sha-37f2ba378ac8026280b71925cc7a637ad69ffaa4-run-51819072461-1"
         },
         "ports": [
           {
