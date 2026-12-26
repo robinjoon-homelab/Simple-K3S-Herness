@@ -21,6 +21,305 @@ metadata:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   valuesContent: |-
+    experimental:
+      abortOnPluginFailure: true
+      localPlugins:
+        observe:
+          type: inlinePlugin
+          moduleName: homelab.local/observe
+          mountPath: /plugins-local/src/homelab.local/observe
+          source:
+            .traefik.yml: |
+              displayName: Security observations
+              type: middleware
+              import: homelab.local/observe
+              summary: Emit bounded security classifications
+              testData:
+                enabled: true
+            go.mod: |
+              module homelab.local/observe
+            observe.go: |
+              package observe
+
+              import (
+                  "context"
+                  "encoding/json"
+                  "io"
+                  "net"
+                  "net/http"
+                  "net/url"
+                  "os"
+                  "regexp"
+                  "strings"
+                  "sync"
+                  "time"
+              )
+
+              type Config struct {
+                  Enabled bool `json:"enabled"`
+              }
+
+              func CreateConfig() *Config { return &Config{Enabled: true} }
+              func New(ctx context.Context, next http.Handler, cfg *Config, name string) (http.Handler, error) {
+                  return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { observe(next, w, r) }), nil
+              }
+
+              // 전송을 기다리거나 본문을 미리 읽지 않는다. 종료 시점에 요청 읽기가 끝나지 않을 수도 있다.
+              type sample struct {
+                  mu        sync.Mutex
+                  data      []byte
+                  truncated bool
+              }
+
+              func (s *sample) Write(p []byte) (int, error) {
+                  s.mu.Lock()
+                  defer s.mu.Unlock()
+                  n := len(p)
+                  if n > 4096-len(s.data) {
+                      n = 4096 - len(s.data)
+                      s.truncated = true
+                  }
+                  s.data = append(s.data, p[:n]...)
+                  return len(p), nil
+              }
+
+              type body struct {
+                  io.Reader
+                  io.Closer
+              }
+              type response struct {
+                  http.ResponseWriter
+                  status int
+                  buf    *sample
+              }
+
+              func (w *response) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+              func (w *response) Flush()                      { http.NewResponseController(w.ResponseWriter).Flush() }
+              func (w *response) WriteHeader(status int) {
+                  if w.status == 0 && status >= 200 {
+                      w.status = status
+                  }
+                  w.ResponseWriter.WriteHeader(status)
+              }
+              func (w *response) Write(p []byte) (int, error) {
+                  if w.status == 0 {
+                      w.status = 200
+                  }
+                  n, err := w.ResponseWriter.Write(p)
+                  w.buf.Write(p[:n])
+                  return n, err
+              }
+
+              var domain = regexp.MustCompile("^[a-zA-Z0-9.-]{1,253}$")
+              var hidden = regexp.MustCompile("(?i)[a-z0-9_-]{40,}|github_pat_|gh[pousr]_|sk-|eyJ[a-z0-9_-]+[.]")
+              var method = regexp.MustCompile("^(GET|POST|PUT|DELETE|HEAD|OPTIONS|PATCH|CONNECT|TRACE|PROPFIND|REPORT)$")
+              var word = regexp.MustCompile("^(api|v[1-9]|actuator|health|metrics|prometheus|login|logout|auth|oauth|oauth2|admin|wp-admin|wp-login[.]php|manager|dashboard|console|config|debug|graphql|swagger|swagger-ui|index[.]html|robots[.]txt|favicon[.]ico|[.]well-known|[.]env|[.]git|etc|passwd|backup|static|assets|users|search|token|callback|register|password|reset)$")
+              var sql = regexp.MustCompile("(?i)union[[:space:]]+select|sleep[(]|information_schema")
+              var script = regexp.MustCompile("(?i)<script|javascript:|onerror=")
+              var credential = regexp.MustCompile("(?i)password|passwd|secret|access.token|api.key|authorization|bearer |private key")
+
+              func signal(v string) string {
+                  if strings.Contains(v, "../") || strings.Contains(v, "..\\") {
+                      return "traversal"
+                  }
+                  if sql.MatchString(v) {
+                      return "sql_pattern"
+                  }
+                  if script.MatchString(v) {
+                      return "script_pattern"
+                  }
+                  if credential.MatchString(v) {
+                      return "credential"
+                  }
+                  return "none"
+              }
+              func limit(v string) string {
+                  if len(v) > 4096 {
+                      return v[:4096]
+                  }
+                  return v
+              }
+              func pathFields(s string) (string, string) {
+                  s = strings.ToLower(limit(s))
+                  class := "other"
+                  switch {
+                  case strings.Contains(s, "../") || strings.Contains(s, "..\\"):
+                      class = "traversal"
+                  case strings.Contains(s, "/.env") || strings.Contains(s, "/.git") || strings.Contains(s, "/etc/passwd") || strings.Contains(s, "/backup"):
+                      class = "sensitive"
+                  case strings.Contains(s, "/admin") || strings.Contains(s, "/wp-admin") || strings.Contains(s, "/console") || strings.Contains(s, "/manager"):
+                      class = "admin"
+                  case strings.Contains(s, "/health"):
+                      class = "health"
+                  case strings.Contains(s, "/login") || strings.Contains(s, "/auth") || strings.Contains(s, "/oauth") || strings.Contains(s, "/wp-login"):
+                      class = "auth"
+                  case strings.Contains(s, "/api"):
+                      class = "api"
+                  }
+                  segments := strings.SplitN(s, "/", 13)
+                  for i, v := range segments {
+                      if v != "" && !word.MatchString(v) {
+                          segments[i] = ":masked"
+                      }
+                  }
+                  return class, strings.Join(segments, "/")
+              }
+              func query(s string) (string, int) {
+                  if s == "" {
+                      return "none", 0
+                  }
+                  n := strings.Count(s, "&") + 1
+                  v, err := url.QueryUnescape(limit(s))
+                  if err != nil {
+                      return "invalid", n
+                  }
+                  v = strings.ToLower(v)
+                  k := signal(v)
+                  if k != "none" {
+                      return k, n
+                  }
+                  switch {
+                  case strings.Contains(v, "redirect=") || strings.Contains(v, "next=") || strings.Contains(v, "url="):
+                      return "redirect", n
+                  case strings.Contains(v, "token=") || strings.Contains(v, "key=") || strings.Contains(v, "code="):
+                      return "credential", n
+                  case strings.Contains(v, "page=") || strings.Contains(v, "limit="):
+                      return "pagination", n
+                  case strings.Contains(v, "q=") || strings.Contains(v, "search="):
+                      return "search", n
+                  }
+                  return "other", n
+              }
+              func headers(h http.Header, reply bool) string {
+                  if reply {
+                      if strings.HasPrefix(h.Get("Location"), "http") {
+                          return "absolute_redirect"
+                      }
+                      if h.Get("Set-Cookie") != "" && !strings.Contains(strings.ToLower(limit(h.Get("Set-Cookie"))), "httponly") {
+                          return "cookie_without_httponly"
+                      }
+                      if h.Get("Content-Disposition") != "" {
+                          return "download"
+                      }
+                      return "none"
+                  }
+                  if h.Get("X-HTTP-Method-Override") != "" {
+                      return "method_override"
+                  }
+                  if len(h.Values("Authorization")) > 1 {
+                      return "multiple_auth"
+                  }
+                  if strings.HasPrefix(strings.ToLower(limit(h.Get("Authorization"))), "basic ") {
+                      return "basic_auth"
+                  }
+                  if strings.HasPrefix(strings.ToLower(limit(h.Get("Authorization"))), "bearer ") {
+                      return "bearer_auth"
+                  }
+                  if strings.Contains(strings.ToLower(limit(h.Get("User-Agent"))), "bot") {
+                      return "bot_agent"
+                  }
+                  if h.Get("Origin") != "" && h.Get("Sec-Fetch-Site") == "cross-site" {
+                      return "cross_site"
+                  }
+                  return "none"
+              }
+              func (s *sample) inspect(h http.Header, expected bool) (string, bool) {
+                  s.mu.Lock()
+                  defer s.mu.Unlock()
+                  if len(s.data) == 0 {
+                      if expected {
+                          return "unread", false
+                      }
+                      return "empty", false
+                  }
+                  if h.Get("Content-Encoding") != "" && h.Get("Content-Encoding") != "identity" {
+                      return "encoded", s.truncated
+                  }
+                  typ := strings.ToLower(limit(h.Get("Content-Type")))
+                  if !strings.HasPrefix(typ, "text/") && !strings.Contains(typ, "json") && !strings.Contains(typ, "xml") && !strings.Contains(typ, "urlencoded") {
+                      return "unsupported", s.truncated
+                  }
+                  v := string(s.data)
+                  if strings.Contains(typ, "urlencoded") {
+                      var err error
+                      v, err = url.QueryUnescape(v)
+                      if err != nil {
+                          return "invalid", s.truncated
+                      }
+                  }
+                  return signal(v), s.truncated
+              }
+              func observe(next http.Handler, w http.ResponseWriter, r *http.Request) {
+                  start := time.Now().UTC().Format(time.RFC3339Nano)
+                  host := r.Host
+                  if h, _, err := net.SplitHostPort(host); err == nil {
+                      host = h
+                  }
+                  if !domain.MatchString(host) || hidden.MatchString(host) {
+                      host = ""
+                  }
+                  peer, _, _ := net.SplitHostPort(r.RemoteAddr)
+                  m := r.Method
+                  if !method.MatchString(m) {
+                      m = "OTHER"
+                  }
+                  pc, ps := pathFields(r.URL.Path)
+                  qc, qn := query(r.URL.RawQuery)
+                  entry := "web"
+                  if r.TLS != nil {
+                      entry = "websecure"
+                  }
+                  row := map[string]interface{}{
+                      "EntryPointName": entry,
+                      "kind":           "security", "StartedAt": start, "RequestHost": host, "ClientHost": peer, "RequestMethod": m,
+                      "PathClass": pc, "PathShape": ps, "QueryClass": qc, "QueryCount": qn,
+                      "RequestHeaders":  headers(r.Header, false),
+                      "TargetTruncated": len(r.URL.Path) > 4096 || len(r.URL.RawQuery) > 4096 || strings.Count(r.URL.Path, "/") > 12,
+                  }
+                  if r.Method == "CONNECT" || r.Header.Get("Upgrade") != "" || r.Method == "TRACE" || strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc") || strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
+                      // 연결 전환이나 긴 스트림에는 원래 ResponseWriter를 그대로 넘긴다.
+                      row["RequestBody"] = "stream"
+                      row["ResponseBody"] = "stream"
+                      row["ResponseHeaders"] = "unread"
+                      emit(row)
+                      next.ServeHTTP(w, r)
+                      return
+                  }
+                  req := &sample{}
+                  if r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0 {
+                      r.Body = &body{io.TeeReader(r.Body, req), r.Body}
+                  }
+                  rw := &response{ResponseWriter: w, buf: &sample{}}
+                  next.ServeHTTP(rw, r)
+                  a, b := req.inspect(r.Header, r.ContentLength != 0)
+                  c, d := rw.buf.inspect(w.Header(), false)
+                  row["RequestBody"] = a
+                  row["RequestTruncated"] = b
+                  row["ResponseBody"] = c
+                  row["ResponseTruncated"] = d
+                  row["ResponseHeaders"] = headers(w.Header(), true)
+                  if rw.status == 0 {
+                      rw.status = 200
+                  }
+                  row["DownstreamStatus"] = rw.status
+                  emit(row)
+              }
+              func emit(v map[string]interface{}) {
+                  b, err := json.Marshal(v)
+                  if err == nil {
+                      os.Stdout.Write(append(b, 10))
+                  }
+              }
+    providers:
+      file:
+        enabled: true
+        content: |
+          http:
+            middlewares:
+              security-observation:
+                plugin:
+                  observe:
+                    enabled: true
     service:
       spec:
         externalTrafficPolicy: Local
@@ -33,6 +332,7 @@ spec:
           general:
             defaultmode: drop
             names:
+              StartUTC: keep
               ClientAddr: keep
               RequestMethod: keep
               RequestHost: keep
@@ -50,6 +350,7 @@ spec:
     ports:
       web:
         http:
+          middlewares: [security-observation@file]
           redirections:
             entryPoint:
               to: websecure
@@ -61,4 +362,5 @@ spec:
           tls:
             enabled: true
           middlewares:
+            - security-observation@file
             - kube-system-platform-https-headers@kubernetescrd

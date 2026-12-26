@@ -64,10 +64,10 @@ class TraefikPolicyTest(unittest.TestCase):
         self.assertIs(websecure["http"]["tls"]["enabled"], True)
         metadata = self.middleware["metadata"]
         reference = f'{metadata["namespace"]}-{metadata["name"]}@kubernetescrd'
-        self.assertEqual(websecure["http"]["middlewares"], [reference])
+        self.assertEqual(websecure["http"]["middlewares"], ["security-observation@file", reference])
 
     def test_access_log_keeps_only_request_and_response_metadata(self):
-        fields = ("ClientAddr RequestMethod RequestHost RequestProtocol RequestContentSize "
+        fields = ("StartUTC ClientAddr RequestMethod RequestHost RequestProtocol RequestContentSize "
                   "DownstreamStatus DownstreamContentSize OriginStatus Duration RouterName "
                   "ServiceName entryPointName").split()
         self.assertEqual(self.values["logs"]["access"], {
@@ -111,11 +111,25 @@ class TraefikPolicyTest(unittest.TestCase):
     def test_override_preserves_k3s_chart_image_providers_and_other_ports(self):
         # A narrow values overlay must not replace packaged arguments or providers.
         self.assertEqual(set(self.config["spec"]), {"valuesContent"})
-        self.assertEqual(set(self.values), {"ports", "logs", "service"})
+        self.assertEqual(set(self.values), {"ports", "logs", "service", "experimental", "providers"})
         self.assertEqual(self.values["service"], {"spec": {"externalTrafficPolicy": "Local"}})
         self.assertEqual(set(self.values["logs"]), {"access"})
         self.assertEqual(set(self.values["ports"]), {"web", "websecure"})
         self.assertEqual(set(self.values["ports"]["web"]), {"http"})
+        self.assertEqual(self.values["ports"]["web"]["http"]["middlewares"], ["security-observation@file"])
+        self.assertEqual(set(self.values["providers"]), {"file"})
+        provider = self.values["providers"]["file"]
+        self.assertTrue(provider["enabled"])
+        self.assertEqual(parse_yaml_documents(provider["content"]), [
+            {"http": {"middlewares": {"security-observation": {"plugin": {"observe": {"enabled": True}}}}}}
+        ])
+        experimental = self.values["experimental"]
+        self.assertTrue(experimental["abortOnPluginFailure"])
+        self.assertEqual(set(experimental["localPlugins"]), {"observe"})
+        plugin = experimental["localPlugins"]["observe"]
+        self.assertEqual(plugin["type"], "inlinePlugin")
+        self.assertEqual(plugin["mountPath"], "/plugins-local/src/" + plugin["moduleName"])
+        self.assertEqual(set(plugin["source"]), {".traefik.yml", "go.mod", "observe.go"})
         self.assertEqual(set(self.values["ports"]["websecure"]), {"exposedPort", "http"})
 
     @unittest.skipUnless(os.environ.get("TRAEFIK_POLICY_TEST_CHART"),
@@ -154,7 +168,10 @@ class TraefikPolicyTest(unittest.TestCase):
             "--entryPoints.web.http.redirections.entryPoint.scheme=https",
             "--entryPoints.web.http.redirections.entryPoint.permanent=true",
             "--entryPoints.websecure.http.tls=true",
-            "--entryPoints.websecure.http.middlewares=kube-system-platform-https-headers@kubernetescrd",
+            "--experimental.localPlugins.observe.moduleName=homelab.local/observe",
+            "--experimental.abortonpluginfailure=true",
+            "--entryPoints.web.http.middlewares=security-observation@file",
+            "--entryPoints.websecure.http.middlewares=security-observation@file,kube-system-platform-https-headers@kubernetescrd",
         }
         self.assertTrue(expected.issubset(args), f"Missing arguments: {expected - set(args)}")
         redirect_targets = [arg for arg in args if ".redirections.entrypoint.to=" in arg.lower()]
