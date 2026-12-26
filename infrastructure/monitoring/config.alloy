@@ -256,6 +256,210 @@ loki.write "nas" {
 	}
 }
 
+// 감사 대상은 단일 포트와 컨테이너로 고정해 중복을 피한다.
+discovery.relabel "audit" {
+	targets = discovery.relabel.running.output
+
+	rule {
+		source_labels = ["namespace", "__meta_kubernetes_pod_label_app_kubernetes_io_name", "container", "__meta_kubernetes_pod_container_port_number", "__meta_kubernetes_pod_label_cnpg_io_cluster"]
+		regex         = "argocd;argocd-server;argocd-server;8080;|database-system;postgresql;postgres;9187;shared-db"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["namespace"]
+		regex         = "database-system"
+		target_label  = "service"
+		replacement   = "postgresql"
+	}
+
+	rule {
+		source_labels = ["namespace"]
+		regex         = "argocd"
+		target_label  = "service"
+		replacement   = "argocd"
+	}
+
+	rule {
+		source_labels = ["service"]
+		target_label  = "job"
+	}
+}
+
+discovery.relabel "cnpg" {
+	targets = discovery.relabel.audit.output
+
+	rule {
+		source_labels = ["service"]
+		regex         = "postgresql"
+		action        = "keep"
+	}
+
+	rule {
+		target_label = "job"
+		replacement  = "cnpg"
+	}
+}
+
+prometheus.scrape "cnpg" {
+	targets         = discovery.relabel.cnpg.output
+	scrape_interval = "30s"
+	forward_to      = [prometheus.relabel.cnpg.receiver]
+}
+
+prometheus.relabel "cnpg" {
+	rule {
+		source_labels = ["__name__"]
+		action        = "keep"
+		regex         = "up|cnpg_backends_(waiting_)?total"
+	}
+	// DB와 상태가 같은 여러 집계 행을 구분한다. 원본 식별자는 전송하지 않는다.
+	rule {
+		source_labels = ["application_name", "usename"]
+		action        = "hashmod"
+		modulus       = 2147483647
+		target_label  = "series"
+	}
+
+	rule {
+		action = "labelkeep"
+		regex  = "__name__|job|instance|datname|state|series|namespace|pod|container|service"
+	}
+	forward_to = [prometheus.remote_write.nas.receiver]
+}
+
+loki.source.kubernetes "audit" {
+	targets    = discovery.relabel.audit.output
+	forward_to = [loki.process.audit.receiver]
+}
+
+loki.source.journal "ssh" {
+	path       = "/var/log/journal"
+	max_age    = "1h"
+	matches    = "SYSLOG_IDENTIFIER=sshd"
+	labels     = {job = "node-auth", service = "sshd"}
+	forward_to = [loki.process.audit.receiver]
+}
+
+loki.source.journal "sudo" {
+	path       = "/var/log/journal"
+	max_age    = "1h"
+	matches    = "_COMM=sudo"
+	labels     = {job = "node-auth", service = "sudo"}
+	forward_to = [loki.process.audit.receiver]
+}
+
+loki.process "audit" {
+	stage.drop {
+		older_than          = "167h59m"
+		drop_counter_reason = "expired"
+	}
+
+	stage.match {
+		selector = `{service="argocd"}`
+
+		stage.json {
+			expressions = {grpcService = `"grpc.service"`, grpcMethod = `"grpc.method"`, grpcCode = `"grpc.code"`}
+		}
+	}
+
+	stage.match {
+		selector = `{service="postgresql"}`
+
+		stage.json {
+			expressions = {message = "record.message", sqlstate = "record.sql_state_code"}
+		}
+	}
+
+	stage.match {
+		selector = `{service="sshd"}`
+
+		stage.regex {
+			expression = `^(?P<ssh>Accepted (?:password|publickey|keyboard-interactive)|Failed (?:password|publickey|keyboard-interactive)|Invalid user|authentication failure)\b`
+		}
+	}
+
+	stage.match {
+		selector = `{service="sudo"}`
+
+		stage.regex {
+			expression = `^(?P<sudo>pam_unix\(sudo:session\): session opened|pam_unix\(sudo:auth\): authentication failure)|^\s*[^ :;]+\s*:\s*(?P<denied>user NOT in sudoers|command not allowed|[0-9]+ incorrect password attempts?)\b`
+		}
+	}
+	// 처리에 실패하거나 허용 목록과 맞지 않으면 원문 대신 폐기 표식만 남긴다.
+	stage.replace {
+		expression = `(?s)^(.*)$`
+		replace    = "discard-observation"
+	}
+
+	stage.template {
+		source   = "record"
+		template = `{{- $out := dict "kind" "audit" -}}
+{{- if eq .service "argocd" -}}
+{{- $svc := regexFind "^(session|application|applicationset|account|cluster|project|repository|repocreds|certificate|gpgkey)[.][A-Za-z]+Service$" (.grpcService | default "") -}}
+{{- $op := regexFind "^(Create|Delete|Update|UpdateSpec|Patch|Sync|Rollback|TerminateOperation|RunResourceAction|DeleteResource|PatchResource|UpdatePassword|CreateToken|DeleteToken|CreateRepository|UpdateRepository|DeleteRepository|CreateProject|UpdateProject|DeleteProject|RotateAuth)$" (.grpcMethod | default "") -}}
+{{- $status := regexFind "^(OK|Unauthenticated|PermissionDenied|InvalidArgument|FailedPrecondition|Internal|Unknown|NotFound|Unavailable|AlreadyExists|Canceled|DeadlineExceeded|ResourceExhausted|Aborted)$" (.grpcCode | default "") -}}
+{{- if and $svc $op $status -}}
+{{- $_ := set $out "Action" $op -}}
+{{- $_ := set $out "Service" $svc -}}
+{{- $_ := set $out "Status" $status -}}
+{{- $_ := set $out "Result" (ternary "success" "failure" (eq $status "OK")) -}}
+{{- end -}}
+{{- else if eq .service "postgresql" -}}
+{{- if regexMatch "^28[0-9A-Z]{3}$" (.sqlstate | default "") -}}
+{{- $_ := set $out "Action" "authentication" -}}
+{{- $_ := set $out "Result" "failure" -}}
+{{- else if regexMatch "^(connection authorized:|disconnection:)" (.message | default "") -}}
+{{- $_ := set $out "Action" (ternary "disconnect" "connect" (hasPrefix "disconnection:" .message)) -}}
+{{- $_ := set $out "Result" "success" -}}
+{{- end -}}
+{{- else if .ssh -}}
+{{- $_ := set $out "Action" "login" -}}
+{{- $_ := set $out "Result" (ternary "success" "failure" (hasPrefix "Accepted" .ssh)) -}}
+{{- else if or .sudo .denied -}}
+{{- $_ := set $out "Action" "sudo" -}}
+{{- $_ := set $out "Result" (ternary "success" "failure" (hasSuffix "session opened" (.sudo | default ""))) -}}
+{{- end -}}
+{{- if hasKey $out "Action" }}{{ toJson $out }}{{ else }}discard-observation{{ end -}}`
+	}
+
+	stage.output {
+		source = "record"
+	}
+
+	stage.drop {
+		expression          = "^discard-observation$"
+		drop_counter_reason = "not_audit"
+	}
+
+	stage.label_keep {
+		values = ["namespace", "pod", "container", "service", "job"]
+	}
+	forward_to = [loki.write.nas.receiver]
+}
+
+// 템플릿에는 하네스 앱 이름과 IP만 제공한다.
+discovery.relabel "source_apps" {
+	targets = discovery.relabel.apps.output
+
+	rule {
+		source_labels = ["service"]
+		target_label  = "namespace"
+		action        = "keepequal"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_ip"]
+		regex         = "([0-9A-Fa-f:.]+)"
+		target_label  = "ip"
+	}
+
+	rule {
+		action = "labelkeep"
+		regex  = "ip|service"
+	}
+}
+
 discovery.relabel "infra_logs" {
 	targets = discovery.relabel.running.output
 	// 한 컨테이너의 여러 포트 중 하나만 선택한다.
@@ -277,6 +481,21 @@ discovery.relabel "infra_logs" {
 		regex         = "kube-system"
 		target_label  = "service"
 		replacement   = "traefik"
+	}
+
+	// 이전 gateway Pod는 텍스트 형식을 유지한다.
+	rule {
+		source_labels = ["service"]
+		regex         = "central-egress"
+		target_label  = "gateway_format"
+		replacement   = "json"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_container_image"]
+		regex         = ".*@sha256:5281cd1979599b1230eb44eaf263a3a3814f2e5fe2c3371e09899afd2f010edc"
+		target_label  = "gateway_format"
+		replacement   = ""
 	}
 
 	rule {
@@ -321,7 +540,31 @@ loki.process "infra" {
 	}
 
 	stage.match {
-		selector = `{job="central-egress"}`
+		selector            = `{job="central-egress",gateway_format="json"} |~ "http[.]method="`
+		action              = "drop"
+		drop_counter_reason = "legacy_duplicate"
+	}
+
+	stage.match {
+		selector = `{job="central-egress",gateway_format="json"}`
+
+		stage.json {
+			expressions = {
+				kind   = "kind", src            = "SourceIP", dst        = "DestinationIP", method    = "RequestMethod", host = "RequestHost",
+				code   = "DownstreamStatus", ms = "DurationMs", received = "RequestContentSize", sent = "DownstreamContentSize",
+				signal = "Signal", trace        = "TraceId", span        = "SpanId", parent           = "ParentSpanId", started = "StartedAt",
+			}
+		}
+
+		stage.template {
+			source = "apps"
+			// 대상에는 DNS 이름과 IP만 있다. 다른 문자는 허용하지 않는다.
+			template = string.replace(string.format("%v", discovery.relabel.source_apps.output), "=", ":")
+		}
+	}
+
+	stage.match {
+		selector = `{job="central-egress",gateway_format!="json"}`
 
 		stage.regex {
 			expression = `\bhttp.method=(?P<method>\S+)\s+http.host=(?P<host>\S+)\s+http.version=\S+`
@@ -351,7 +594,7 @@ loki.process "infra" {
 
 	stage.template {
 		source   = "record"
-		template = `{{- if or .code .method .peer -}}
+		template = `{{- if or (and (eq .job "central-egress") (eq (.kind | default "") "access")) (and (ne (.gateway_format | default "") "json") (or .code .method .peer)) -}}
 {{- $method := regexFind "^(GET|POST|PUT|DELETE|HEAD|OPTIONS|PATCH|CONNECT|TRACE|PROPFIND|REPORT)$" (.method | default "") | default "OTHER" -}}
 {{- $host := regexFind "^[a-zA-Z0-9.-]{1,253}$" (.host | default "") -}}
 {{- if regexMatch "(?i)([a-z0-9_-]{40,}|github_pat_|gh[pousr]_|sk-|eyJ[a-z0-9_-]+[.])" $host }}{{ $host = "" }}{{ end -}}
@@ -399,6 +642,20 @@ loki.process "infra" {
 {{- $_ := set $out "RequestProtocol" (regexFind "^HTTP/[0-9.]+$" (.protocol | default "")) -}}
 {{- $_ := set $out "EntryPointName" (regexFind "^[A-Za-z0-9_-]+$" (.entrypoint | default "")) -}}
 {{- $_ := set $out "ClientHost" (.client | default "") -}}
+{{- else if eq (.gateway_format | default "") "json" -}}
+{{- $ip := regexFind "^[0-9a-fA-F:.]{3,45}$" (.src | default "") -}}
+{{- $_ := set $out "SourceIP" $ip -}}
+{{- $_ := set $out "DestinationIP" (regexFind "^[0-9a-fA-F:.]{3,45}$" (.dst | default "")) -}}
+{{- $_ := set $out "RequestContentSize" (.received | int64) -}}
+{{- $_ := set $out "DownstreamContentSize" (.sent | int64) -}}
+{{- $_ := set $out "Signal" (regexFind "^(path_traversal|xss|log4shell|metadata_access)$" (.signal | default "")) -}}
+{{- $_ := set $out "TraceId" (regexFind "^[0-9a-f]{32}$" (.trace | default "")) -}}
+{{- $_ := set $out "SpanId" (regexFind "^[0-9a-f]{16}$" (.span | default "")) -}}
+{{- $_ := set $out "ParentSpanId" (regexFind "^[0-9a-f]{16}$" (.parent | default "")) -}}
+{{- $_ := set $out "StartedAt" (regexFind "^[0-9T:.Z+-]{20,35}$" (.started | default "")) -}}
+{{- $_ := set $out "DurationMs" (.ms | float64) -}}
+{{- $_ := set $out "SourceApp" "unknown" -}}
+{{- $_ := set $out "SourceAttribution" "unknown" -}}
 {{- else if .ms -}}
 {{- $_ := set $out "DurationMs" (.ms | float64) -}}
 {{- end -}}
@@ -408,6 +665,17 @@ loki.process "infra" {
 {{- $frac := trimPrefix "." (regexFind "[.][0-9]+" $utc) -}}
 {{- if gt $sec 0 -}}
 {{- $_ := set $out "StartMs" (add (mul $sec 1000) (atoi (substr 0 3 (printf "%s000" $frac)))) -}}
+{{- $age := sub (unixEpoch now) $sec -}}
+{{- if and (get $out "SourceIP") (ge $age 0) (lt $age 5) -}}
+{{- $matches := dict -}}
+{{- range $app := fromJson .apps -}}
+{{- if eq $app.ip (get $out "SourceIP") }}{{ $_ := set $matches $app.service true }}{{ end -}}
+{{- end -}}
+{{- if eq (len $matches) 1 -}}
+{{- $_ := set $out "SourceApp" (first (keys $matches)) -}}
+{{- $_ := set $out "SourceAttribution" "live_ip_candidate" -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- toJson $out -}}

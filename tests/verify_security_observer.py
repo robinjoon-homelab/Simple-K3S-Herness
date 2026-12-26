@@ -124,6 +124,7 @@ def check(directory):
     (directory / "synthetic").write_text(lines)
     config = (ROOT / "infrastructure/monitoring/config.alloy").read_text()
     process = config[config.index('loki.process "infra"'):].replace("loki.write.nas.receiver", "loki.echo.test.receiver")
+    process = process.replace("discovery.relabel.source_apps.output", "[]")
     (directory / "test.alloy").write_text(process + '''
 loki.echo "test" {}
 loki.source.file "test" {
