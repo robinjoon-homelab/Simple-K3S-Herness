@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: app-traces
+  namespace: monitoring
+spec:
+  selector: {app: app-traces}
+  ports:
+    - {name: otlp-http, port: 4318}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: app-traces
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels: {app: app-traces}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [agent-docs, agent-mailbox, deploy-api, notion-blog, scraping-platform, sms]
+      ports: [{protocol: TCP, port: 4318}]
+  egress:
+    - to:
+        - ipBlock: {cidr: 192.168.0.222/32}
+      ports: [{protocol: TCP, port: 18443}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-traces
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: app-traces}
+  template:
+    metadata:
+      labels: {app: app-traces}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: otlp-protobuf
+          image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:0.67b1-1@sha256:7be56a8b03297e3a5ad2c39fc1359e157bdd94cdc776743e4059bdf3e60ca68d
+          command: [sh, -ec]
+          args:
+            - |
+              mkdir -p /deps/google /deps/opentelemetry
+              cp -R /autoinstrumentation/google/protobuf /deps/google/
+              cp -R /autoinstrumentation/opentelemetry/proto /deps/opentelemetry/
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: deps, mountPath: /deps}
+      containers:
+        - name: receiver
+          image: python:3.13.17-slim-trixie@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962
+          command: [python, -B, /config/app_traces.py]
+          env:
+            - {name: PYTHONPATH, value: /deps}
+          ports:
+            - {name: otlp-http, containerPort: 4318}
+          readinessProbe:
+            tcpSocket: {port: otlp-http}
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext: *restricted
+          volumeMounts:
+            - {name: deps, mountPath: /deps, readOnly: true}
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: auth, mountPath: /etc/nas, readOnly: true}
+      volumes:
+        - name: deps
+          emptyDir: {sizeLimit: 16Mi}
+        - name: config
+          configMap: {name: app-traces-config}
+        - name: auth
+          secret:
+            secretName: alloy-nas
+            items:
+              - {key: password, path: password}

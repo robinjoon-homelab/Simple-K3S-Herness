@@ -3,9 +3,15 @@ kind: Kustomization
 resources:
   - exporters.yaml
   - alloy.yaml
+  - app-traces.yaml
 configMapGenerator:
   - name: alloy-config
     namespace: monitoring
     files:
       - config.alloy
+      - nas-ca.crt
+  - name: app-traces-config
+    namespace: monitoring
+    files:
+      - app_traces.py
       - nas-ca.crt
