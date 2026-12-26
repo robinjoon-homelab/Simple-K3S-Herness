@@ -149,3 +149,11 @@ Loki 레이블은 `job=app-traces`, `cluster=k3s`로 고정한다. 한 줄에 sp
 - `Operation`은 허용한 HTTP 메서드, DB 작업 또는 종류다. `DbOperation`은 DB 호출에만 쓰며 알 수 없는 작업은 DB로 표시한다. `Peer`는 허용한 호스트만 남긴다. 나머지 HTTP 클라이언트와 DB 대상은 각각 external과 database로 표시한다. 대상 목록은 [수신기](../../infrastructure/monitoring/app_traces.py)에서 관리한다.
 
 SQL, 테이블명, 원래 span 이름, 경로, 헤더, 본문, 예외, 상태 메시지와 임의 속성은 저장하지 않는다. 수신기 로그에는 앱별 누적 건수와 고정 오류 문구만 남긴다.
+
+### 계측과 원복
+
+`platform/defaults.json`의 `platform.tracing.javaApps`에 등록한 JVM 앱의 `app` 컨테이너에만 공식 OpenTelemetry Java 에이전트 2.34.0을 주입한다. 초기화 컨테이너는 digest로 고정한 이미지에서 JAR를 복사한다. 기존 `JAVA_TOOL_OPTIONS`의 프록시와 truststore 설정에 `-javaagent`를 덧붙인다. `deployApi`는 [배포 API의 Python 계측](deploy-api.md#요청-추적)을 제어한다.
+
+외부에서 들어오는 추적 문맥을 Traefik이 교체하고 중앙 프록시가 인터넷으로 내보내기 전에 제거하는지 먼저 확인한다. 프록시 예외 앱에는 계측을 주입하지 않는다. 앱이 `OTEL_` 환경변수를 직접 지정할 수 없다. SDK는 W3C Trace Context를 전달하고 HTTP 서버·클라이언트와 JDBC를 100% 표본 추출한다. 자동 로그·메트릭 전송은 끈다. 100%는 수집 성공률을 보장하지 않는다.
+
+롤아웃 시 새 Pod의 HTTP 포트가 열려야 트래픽을 받는다. 장애가 나면 해당 앱을 `javaApps`에서 빼거나 `deployApi`를 false로 바꾸고 Git으로 반영한다. 복구 후 준비 상태와 기존 HTTPS 응답을 다시 확인한다.

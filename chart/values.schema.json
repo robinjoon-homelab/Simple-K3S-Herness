@@ -500,6 +500,19 @@
             }
           }
         },
+        "tracing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["javaApps", "deployApi"],
+          "properties": {
+            "javaApps": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {"enum": ["agent-docs", "agent-mailbox", "notion-blog", "scraping-platform", "sms"]}
+            },
+            "deployApi": {"type": "boolean"}
+          }
+        },
         "egress": {
           "type": "object",
           "additionalProperties": false,
