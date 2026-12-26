@@ -60,6 +60,11 @@ def check(directory):
     proc.terminate()
     output = proc.communicate(timeout=8)[0]
     assert "FAKE" not in output
+    labels = [json.loads(m) for m in re.findall(r' labels=(".*?") entry=', output)]
+    assert sum('kind="audit"' in x for x in labels) == 8
+    assert sum('kind="access"' in x for x in labels) == 3
+    assert sum('event="sms_audit"' in x for x in labels) == 1
+    assert all("TraceId" not in x and "SourceIP" not in x for x in labels)
     rows = [json.loads(json.loads(m)) for m in re.findall(r' entry=(".*?") entry_timestamp=', output)]
     audit = [r for r in rows if r["kind"] == "audit"]
     assert sorted(r["Action"] for r in audit) == ["Create", "GetUserInfo", "auth", "authentication", "login", "login", "secret_read", "sudo"]
