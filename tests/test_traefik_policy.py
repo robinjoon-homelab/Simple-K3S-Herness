@@ -67,14 +67,14 @@ class TraefikPolicyTest(unittest.TestCase):
         self.assertEqual(websecure["http"]["middlewares"], ["security-observation@file", reference])
 
     def test_access_log_keeps_only_request_and_response_metadata(self):
-        fields = ("StartUTC ClientAddr RequestMethod RequestHost RequestProtocol RequestContentSize "
+        fields = ("RequestCount StartUTC ClientAddr RequestMethod RequestHost RequestProtocol RequestContentSize "
                   "DownstreamStatus DownstreamContentSize OriginStatus Duration RouterName "
                   "ServiceName entryPointName").split()
         self.assertEqual(self.values["logs"]["access"], {
             "enabled": True, "format": "json", "addInternals": True,
             "fields": {
                 "general": {"defaultmode": "drop", "names": dict.fromkeys(fields, "keep")},
-                "headers": {"defaultmode": "drop"},
+                "headers": {"defaultmode": "drop", "names": {"observer/trace": "keep"}},
             },
         })
 
@@ -162,7 +162,8 @@ class TraefikPolicyTest(unittest.TestCase):
             self.assertIn(arg, access)
         names = self.values["logs"]["access"]["fields"]["general"]["names"]
         self.assertCountEqual([a for a in access if ".names." in a],
-                              [f"--accesslog.fields.names.{name}=keep" for name in names])
+                              [f"--accesslog.fields.names.{name}=keep" for name in names]
+                              + ["--accesslog.fields.headers.names.observer/trace=keep"])
         expected = {
             "--entryPoints.web.http.redirections.entryPoint.to=:443",
             "--entryPoints.web.http.redirections.entryPoint.scheme=https",

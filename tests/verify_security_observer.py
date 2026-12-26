@@ -17,6 +17,8 @@ from tests.test_traefik_policy import parse_yaml_documents, RESOURCES, ROOT
 
 class Backend(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
+        self.server.parents.append(self.headers.get("Traceparent"))
+        assert not self.headers.get("Tracestate") and not self.headers.get("Baggage")
         data = self.rfile.read(int(self.headers["Content-Length"]))
         self.send_response(201)
         self.send_header("Content-Type", "application/json")
@@ -39,6 +41,7 @@ class Backend(http.server.BaseHTTPRequestHandler):
 
 def check_http():
     with http.server.ThreadingHTTPServer(("127.0.0.1", 19881), Backend) as backend:
+        backend.parents = []
         backend.resume = threading.Event()
         threading.Thread(target=backend.serve_forever, daemon=True).start()
         plain = http.client.HTTPConnection("127.0.0.1", 19880, timeout=4)
@@ -48,7 +51,7 @@ def check_http():
         def request(method, path, data=None, host="localhost", **headers):
             conn = http.client.HTTPSConnection("127.0.0.1", 19882, timeout=5,
                                                context=ssl._create_unverified_context())
-            conn.request(method, path, data, {"Host": host, **headers})
+            conn.request(method, path, data, {"Host": host, "Traceparent": "00-" + "1"*32 + "-" + "2"*16 + "-01", "Baggage":"FAKE", "Tracestate":"FAKE", **headers})
             return conn.getresponse()
 
         assert request("GET", "/FAKE", host="unknown.invalid").status == 404
@@ -66,7 +69,9 @@ def check_http():
         backend.resume.set()
         assert reply.read() == b"last\n"
         assert backend.flushed
+        assert len(set(backend.parents)) == 2 and all(re.fullmatch("00-[a-f0-9]{32}-[a-f0-9]{16}-01", v) for v in backend.parents)
         backend.shutdown()
+        return backend.parents
 
 
 def check(directory):
@@ -111,7 +116,7 @@ def check(directory):
     ], cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
         time.sleep(2)
-        check_http()
+        parents = check_http()
     finally:
         proc.terminate()
         lines = proc.communicate(timeout=10)[0]
@@ -138,7 +143,17 @@ loki.source.file "test" {
     events = [e for e in entries if e["kind"] == "security"]
     assert sorted(r["DownstreamStatus"] for r in access) == [200, 201, 201, 301, 404, 501]
     assert len(events) == 5
-    assert all(r["StartUTC"] for r in access)
+    assert len({r["TraceId"] for r in access}) == len(access)
+    for r in access:
+        assert re.fullmatch("[0-9a-f]{32}", r["TraceId"]) and r["TraceId"] != "1"*32
+        paired = [e for e in events if e["TraceId"] == r["TraceId"]]
+        assert len(paired) == int(r["RouteMatched"])
+        if paired:
+            assert paired[0]["SpanId"] == r["SpanId"] and len(r["SpanId"]) == 16
+    assert set(parents) == {"00-"+e["TraceId"]+"-"+e["SpanId"]+"-01"
+                            for e in events if e["RequestMethod"] == "POST"}
+    assert all(r["StartUTC"] and abs(time.time()*1000-r["StartMs"]) < 30000 for r in access)
+    assert all(abs(r["DurationMs"] - r["Duration"]/1e6) < 0.001 for r in access)
     assert all(e["StartedAt"] for e in events)
     assert any(e["PathClass"] == "sensitive" and e["QueryClass"] == "invalid"
                and e["RequestHeaders"] == "method_override" for e in events)

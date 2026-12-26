@@ -96,10 +96,14 @@ sum by (DownstreamStatus) (count_over_time({job="traefik"} | json | kind="access
 sum by (PathClass) (count_over_time({job="traefik"} | json | kind="security" [5m]))
 ```
 
-- `EntryPointName`은 TLS 여부로 구분한 `web` 또는 `websecure`다. 연결 주소, 호스트, 메서드와 접근 기록의 `StartUTC`, 보안 기록의 `StartedAt`을 함께 비교한다. 두 시각은 측정 위치가 달라 고유 식별자로 쓸 수 없다.
+- `EntryPointName`은 TLS 여부로 구분한 `web` 또는 `websecure`다. 두 레코드의 JSON `TraceId`와 `SpanId`로 같은 요청을 조회한다. 진입점에서 클라이언트가 보낸 추적 문맥을 지우고 새 128비트 ID와 64비트 스팬 ID로 앱에 W3C traceparent를 보낸다. 요청 헤더로 전달할 수 없는 내부 키를 처리 종료 시 응답 맵에 넣어 접근 기록과 연결한다. 기본 404는 Pod, 요청 순번과 시작 시각에서 별도의 128비트 ID를 만들며 연결할 보안 기록이 없다. 접근 기록의 `StartMs`와 `DurationMs` 단위는 밀리초다. ID는 인덱스 라벨에 넣지 않는다.
 - `PathShape`는 디코딩한 소문자 경로에서 허용한 고정 단어만 남기고 나머지는 `:masked`로 치환한다. `PathClass`는 관리, 인증, 민감 파일, 상위 경로 이동, 상태 확인, API 등을 구분한다. `QueryCount`는 구분자로 센 항목 수다. `QueryClass`는 리다이렉트, 자격증명, 검색, 페이지 이동, 스크립트·SQL 패턴 등을 분류한다. 경로와 쿼리는 각각 앞 4096바이트, 경로는 최대 12개 구간을 쓰며 초과하면 `TargetTruncated=true`다.
 - `RequestHeaders`와 `ResponseHeaders`는 메서드 재정의, 인증 방식, 교차 사이트 요청, 절대 주소 리다이렉트, HttpOnly가 없는 쿠키 등 첫 번째 일치 신호만 남긴다. `RequestBody`와 `ResponseBody`는 실제 통과한 텍스트·JSON·XML·폼의 앞 4096바이트에서 자격증명, 경로 이동, SQL·스크립트 패턴을 찾는다. 원문을 별도 파일이나 로그에 쓰지 않는다. `RequestTruncated`와 `ResponseTruncated`는 버린 뒷부분이 있음을 뜻한다.
 - `none`은 검사 범위에 일치 신호가 없는 경우다. `empty`, `unread`, `encoded`, `unsupported`, `invalid`는 각각 빈 데이터, 읽지 못한 데이터, 인코딩된 본문, 미지원 형식, 디코딩 오류다. CONNECT, 프로토콜 전환, gRPC와 명시적 SSE 요청은 연결을 감싸지 않고 `stream`으로 표시한다. 이때 응답 상태는 접근 기록에서 확인한다. 탐지 결과로 요청을 차단하지 않는다.
 - TLS 협상 실패, Traefik을 통하지 않는 내부 통신과 TLS 패스스루는 HTTP 미들웨어의 범위 밖이다. 공통 송신 프록시는 이미 원본 경로를 제외한 메타데이터만 제공한다. 헤더와 본문을 분석하려면 프록시 자체의 처리 지점에 별도 구현이 필요하다.
+
+## Traefik과 Alloy 업그레이드 전 필수 검사
+
+차트, 바이너리 또는 플러그인을 변경할 때 병합 전에 아래 통합 검사를 실행한다. 새 버전의 접근 기록이 처리 종료 시 응답 맵을 읽지 않거나 추적 ID 연결이 끊기면 배포를 중지한다.
 
 로컬에서는 `TRAEFIK_POLICY_TEST_CHART`에 운영 차트 경로, `TRAEFIK`과 `ALLOY`에 실행 파일의 절대 경로를 지정하고 `python3 -m tests.verify_security_observer`를 실행한다. 운영에서는 일반 상태 확인 요청으로 `PathClass=health`와 두 진입점의 기록을 대조한다. 플러그인 변경 시 Traefik 재시작이 필요하다. 문제가 생기면 Git에서 변경을 되돌리고 Helm 적용과 외부 접속을 다시 확인한다.
