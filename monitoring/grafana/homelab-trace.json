@@ -1,0 +1,1223 @@
+{
+  "editable": true,
+  "links": [
+    {
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "요청과 보안",
+      "type": "link",
+      "url": "/d/homelab-requests/requests"
+    },
+    {
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "인프라 현황",
+      "type": "link",
+      "url": "/d/homelab-infra/0f33771"
+    },
+    {
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "앱별 운영 현황",
+      "type": "link",
+      "url": "/d/homelab-apps/a5dc570"
+    }
+  ],
+  "panels": [
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "homelab-loki"
+      },
+      "description": "막대는 실제 처리 구간입니다. 들여쓰기는 부모 호출과 그 안에서 발생한 작업을 나타냅니다. 각 구간의 시간은 겹칠 수 있습니다.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 13,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {},
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "direction": "backward",
+          "editorMode": "code",
+          "expr": "{cluster=\"k3s\",job=~\"traefik|central-egress|app-traces\"} |= `\"TraceId\":\"${trace:raw}\"` | json | __error__=\"\" | SpanId=~\"[a-f0-9]{16}\" | StartMs!=\"\" | DurationMs!=\"\" | kind!=\"security\" | line_format `{\"traceID\":\"{{.TraceId}}\",\"spanID\":\"{{.SpanId}}\",\"parentSpanID\":\"{{.ParentSpanId | default \"\"}}\",\"serviceName\":\"{{if eq .job \"app-traces\"}}{{.Service}}{{else}}{{.job}}{{end}}\",\"operationName\":\"{{if eq .job \"traefik\"}}{{.RequestMethod}} {{.RequestHost}} · {{.DownstreamStatus}}{{else if eq .job \"central-egress\"}}{{.RequestMethod}} {{.RequestHost}} · {{.DownstreamStatus}}{{else if .DbOperation}}DB · {{.DbOperation}}{{else}}{{.SpanKind}} · {{.Operation}} {{.Peer}}{{if ne .HttpStatus \"0\"}} · {{.HttpStatus}}{{end}}{{end}}\",\"startTime\":{{.StartMs}},\"duration\":{{.DurationMs}}}`",
+          "maxLines": 1000,
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "요청의 흐름과 소요 시간",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "format": "json",
+            "keepTime": false,
+            "replace": true,
+            "source": "Line"
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "desc": false,
+                "field": "startTime"
+              }
+            ]
+          }
+        }
+      ],
+      "type": "traces"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "homelab-loki"
+      },
+      "description": "시작 시각 순으로 정렬합니다. 추적 정보가 없는 구간은 추측해 연결하지 않습니다.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "inspect": false
+          },
+          "noValue": "·"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "StartMs"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "시작 시각"
+              },
+              {
+                "id": "custom.width",
+                "value": 143
+              },
+              {
+                "id": "unit",
+                "value": "time:HH:mm:ss.SSS"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Elapsed"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "소요"
+              },
+              {
+                "id": "custom.width",
+                "value": 98
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Component"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "구간"
+              },
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Detail"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "작업"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Result"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "결과"
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PodName"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Pod"
+              },
+              {
+                "id": "custom.width",
+                "value": 230
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SpanId"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "작업 ID"
+              },
+              {
+                "id": "custom.width",
+                "value": 180
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ParentSpanId"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "부모 ID"
+              },
+              {
+                "id": "custom.width",
+                "value": 180
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "id": 2,
+      "options": {
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "footer": {
+          "show": false
+        },
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "direction": "backward",
+          "editorMode": "code",
+          "expr": "{cluster=\"k3s\",job=~\"traefik|central-egress|app-traces\"} |= `\"TraceId\":\"${trace:raw}\"` | json | __error__=\"\" | SpanId=~\"[a-f0-9]{16}\" | StartMs!=\"\" | DurationMs!=\"\" | kind!=\"security\" | line_format `{\"StartMs\":{{.StartMs}},\"Elapsed\":{{.DurationMs}},\"Component\":\"{{if eq .job \"app-traces\"}}{{.Service}}{{else}}{{.job}}{{end}}\",\"Detail\":\"{{if eq .job \"traefik\"}}{{.RequestMethod}} {{.RequestHost}} · {{.DownstreamStatus}}{{else if eq .job \"central-egress\"}}{{.RequestMethod}} {{.RequestHost}} · {{.DownstreamStatus}}{{else if .DbOperation}}DB · {{.DbOperation}}{{else}}{{.SpanKind}} · {{.Operation}} {{.Peer}}{{if ne .HttpStatus \"0\"}} · {{.HttpStatus}}{{end}}{{end}}\",\"PodName\":\"{{if .Pod}}{{.Pod}}{{else}}{{.pod}}{{end}}\",\"SpanId\":\"{{.SpanId}}\",\"ParentSpanId\":\"{{.ParentSpanId | default \"\"}}\",\"Result\":\"{{if .Status}}{{.Status}}{{else}}{{.DownstreamStatus}}{{end}}\"}`",
+          "maxLines": 1000,
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "시작 순서 · 서버, DB, 외부 요청과 응답",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "format": "json",
+            "keepTime": false,
+            "replace": true,
+            "source": "Line"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "StartMs",
+                "Elapsed",
+                "Component",
+                "Detail",
+                "Result",
+                "PodName",
+                "SpanId",
+                "ParentSpanId"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "Component": 2,
+              "Detail": 3,
+              "Elapsed": 1,
+              "ParentSpanId": 7,
+              "PodName": 5,
+              "Result": 4,
+              "SpanId": 6,
+              "StartMs": 0
+            },
+            "renameByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "desc": false,
+                "field": "StartMs"
+              }
+            ]
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "homelab-loki"
+      },
+      "description": "응답은 클라이언트 기준이고 원본은 백엔드 기준입니다. 라우터가 없는 404도 포함합니다.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "inspect": false
+          },
+          "noValue": "·"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "시각"
+              },
+              {
+                "id": "custom.width",
+                "value": 160
+              },
+              {
+                "id": "unit",
+                "value": "time:HH:mm:ss.SSS"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ClientHost"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "출발지"
+              },
+              {
+                "id": "custom.width",
+                "value": 145
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestMethod"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "방식"
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestHost"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "호스트"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DownstreamStatus"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "응답"
+              },
+              {
+                "id": "custom.width",
+                "value": 85
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 200
+                    },
+                    {
+                      "color": "blue",
+                      "value": 300
+                    },
+                    {
+                      "color": "orange",
+                      "value": 400
+                    },
+                    {
+                      "color": "red",
+                      "value": 500
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "OriginStatus"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "원본"
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestContentSize"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "수신"
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              },
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DownstreamContentSize"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "송신"
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              },
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DurationMs"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "소요"
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ServiceName"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "서비스"
+              },
+              {
+                "id": "custom.width",
+                "value": 245
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 23
+      },
+      "id": 3,
+      "options": {
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "footer": {
+          "show": false
+        },
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "direction": "backward",
+          "editorMode": "code",
+          "expr": "{cluster=\"k3s\",job=\"traefik\"} |= `\"TraceId\":\"${trace:raw}\"` |= `\"kind\":\"access\"`",
+          "maxLines": 200,
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "진입 요청과 최종 응답",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "format": "json",
+            "keepTime": true,
+            "replace": true,
+            "source": "Line"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "ClientHost",
+                "RequestMethod",
+                "RequestHost",
+                "DownstreamStatus",
+                "OriginStatus",
+                "RequestContentSize",
+                "DownstreamContentSize",
+                "DurationMs",
+                "ServiceName"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "ClientHost": 1,
+              "DownstreamContentSize": 7,
+              "DownstreamStatus": 4,
+              "DurationMs": 8,
+              "OriginStatus": 5,
+              "RequestContentSize": 6,
+              "RequestHost": 3,
+              "RequestMethod": 2,
+              "ServiceName": 9,
+              "Time": 0
+            },
+            "renameByName": {}
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "homelab-loki"
+      },
+      "description": "텍스트, JSON, XML, 폼 본문은 첫 4 KiB까지만 분류합니다. none은 검사한 범위에서 일치가 없다는 뜻입니다.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "inspect": false
+          },
+          "noValue": "·"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PathShape"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "경로 형태"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "QueryClass"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "쿼리"
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestHeaders"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "요청 헤더"
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestBody"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "요청 본문"
+              },
+              {
+                "id": "custom.width",
+                "value": 135
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestTruncated"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "요청 잘림"
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ResponseHeaders"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "응답 헤더"
+              },
+              {
+                "id": "custom.width",
+                "value": 145
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ResponseBody"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "응답 본문"
+              },
+              {
+                "id": "custom.width",
+                "value": 135
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ResponseTruncated"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "응답 잘림"
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      },
+      "id": 4,
+      "options": {
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "footer": {
+          "show": false
+        },
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "direction": "backward",
+          "editorMode": "code",
+          "expr": "{cluster=\"k3s\",job=\"traefik\"} |= `\"TraceId\":\"${trace:raw}\"` |= `\"kind\":\"security\"`",
+          "maxLines": 200,
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "보안 분류와 검사 범위",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "format": "json",
+            "keepTime": false,
+            "replace": true,
+            "source": "Line"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "PathShape",
+                "QueryClass",
+                "RequestHeaders",
+                "RequestBody",
+                "RequestTruncated",
+                "ResponseHeaders",
+                "ResponseBody",
+                "ResponseTruncated"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "PathShape": 0,
+              "QueryClass": 1,
+              "RequestBody": 3,
+              "RequestHeaders": 2,
+              "RequestTruncated": 4,
+              "ResponseBody": 6,
+              "ResponseHeaders": 5,
+              "ResponseTruncated": 7
+            },
+            "renameByName": {}
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "homelab-loki"
+      },
+      "description": "시간이 겹치는 호출은 각각 별도 행으로 나타납니다.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "inspect": false
+          },
+          "noValue": "·"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "StartMs"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "시작"
+              },
+              {
+                "id": "custom.width",
+                "value": 125
+              },
+              {
+                "id": "unit",
+                "value": "time:HH:mm:ss.SSS"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SourceApp"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "앱"
+              },
+              {
+                "id": "custom.width",
+                "value": 145
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestMethod"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "방식"
+              },
+              {
+                "id": "custom.width",
+                "value": 84
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestHost"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "목적지"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DestinationIP"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "목적지 IP"
+              },
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DownstreamStatus"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "응답"
+              },
+              {
+                "id": "custom.width",
+                "value": 85
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "green",
+                      "value": 200
+                    },
+                    {
+                      "color": "blue",
+                      "value": 300
+                    },
+                    {
+                      "color": "orange",
+                      "value": 400
+                    },
+                    {
+                      "color": "red",
+                      "value": 500
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestContentSize"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "요청"
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              },
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DownstreamContentSize"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "응답량"
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              },
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DurationMs"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "소요"
+              },
+              {
+                "id": "custom.width",
+                "value": 98
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Signal"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "탐지"
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "id": 5,
+      "options": {
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "footer": {
+          "show": false
+        },
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "direction": "backward",
+          "editorMode": "code",
+          "expr": "{cluster=\"k3s\",job=\"central-egress\"} |= `\"TraceId\":\"${trace:raw}\"` |= `\"kind\":\"access\"`",
+          "maxLines": 200,
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "공통 프록시 · 외부 API별 전송 결과",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "format": "json",
+            "keepTime": false,
+            "replace": true,
+            "source": "Line"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "StartMs",
+                "SourceApp",
+                "RequestMethod",
+                "RequestHost",
+                "DestinationIP",
+                "DownstreamStatus",
+                "RequestContentSize",
+                "DownstreamContentSize",
+                "DurationMs",
+                "Signal"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "DestinationIP": 4,
+              "DownstreamContentSize": 7,
+              "DownstreamStatus": 5,
+              "DurationMs": 8,
+              "RequestContentSize": 6,
+              "RequestHost": 3,
+              "RequestMethod": 2,
+              "Signal": 9,
+              "SourceApp": 1,
+              "StartMs": 0
+            },
+            "renameByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "desc": false,
+                "field": "StartMs"
+              }
+            ]
+          }
+        }
+      ],
+      "type": "table"
+    }
+  ],
+  "refresh": "",
+  "schemaVersion": 39,
+  "tags": [
+    "homelab",
+    "infra"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "description": "요청 목록에서 ID를 선택하거나 32자리 ID를 붙여 넣으세요.",
+        "hide": 0,
+        "label": "Trace ID",
+        "name": "trace",
+        "options": [],
+        "query": "",
+        "skipUrlSync": false,
+        "type": "textbox"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "1m",
+      "5m",
+      "15m",
+      "30m"
+    ]
+  },
+  "timezone": "browser",
+  "title": "홈랩 · 요청 추적",
+  "uid": "homelab-trace"
+}
