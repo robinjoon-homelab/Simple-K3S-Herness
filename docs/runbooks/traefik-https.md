@@ -97,7 +97,9 @@ sum by (PathClass) (count_over_time({job="traefik"} | json | kind="security" [5m
 ```
 
 - `EntryPointName`은 TLS 여부로 구분한 `web` 또는 `websecure`다. 두 레코드의 JSON `TraceId`와 `SpanId`로 같은 요청을 조회한다. 진입점에서 클라이언트가 보낸 추적 문맥을 지우고 새 128비트 ID와 64비트 스팬 ID로 앱에 W3C traceparent를 보낸다. 요청 헤더로 전달할 수 없는 내부 키를 처리 종료 시 응답 맵에 넣어 접근 기록과 연결한다. 기본 404는 Pod, 요청 순번과 시작 시각에서 별도의 128비트 ID를 만들며 연결할 보안 기록이 없다. 접근 기록의 `StartMs`와 `DurationMs` 단위는 밀리초다. ID는 인덱스 라벨에 넣지 않는다.
-- `PathShape`에는 고정된 공개 경로 단어와 민감 파일명만 남긴다. 숫자는 `:number`, UUID는 `:uuid`, 알려진 확장자가 있는 파일은 `:file.확장자`, 그 외는 `:unknown`으로 바꾼다. 예를 들어 `/.git/HEAD`, `/.git/config`, `/.env.local`, `/.env.backup`은 구분하고, 임의 이름이 붙은 백업 ZIP은 `/backup:file.zip`으로 표시한다.
+- 요청을 점검할 때는 보안 기록의 `RequestPath`를 쓴다. Traefik이 라우팅 단계에서 정규화한 URL의 이스케이프 경로로, 쿼리와 프래그먼트는 없다. 4096바이트를 넘으면 `PathTruncated=true`다. 인덱스 라벨에는 넣지 않는다. 일반 식별자, 숫자, UUID와 파일명은 그대로 남으므로 경로에 포함된 개인정보도 조회할 수 있다.
+- 토큰·비밀번호·API 키·세션 키 등 명시적인 비밀 키의 값, 비밀번호 재설정과 인증 확인 값, JWT나 알려진 공급자 키 형식은 `[redacted]`로 대체하고 `PathRedacted=true`로 표시한다. 키 표시나 알려진 형식이 없는 임의 문자열은 비밀인지 판별할 수 없다. 기존 기록이나 기본 404에는 이 경로가 없다.
+- 집계용 `PathShape`에는 고정된 공개 경로 단어와 민감 파일명만 남긴다. 숫자는 `:number`, UUID는 `:uuid`, 알려진 확장자가 있는 파일은 `:file.확장자`, 그 외는 `:unknown`으로 바꾼다. 예를 들어 `/.git/HEAD`, `/.git/config`, `/.env.local`, `/.env.backup`은 구분하고, 임의 이름이 붙은 백업 ZIP은 `/backup:file.zip`으로 표시한다.
 - `PathClass`는 신호 유형, `PathRule`은 일치한 규칙, `PathSegment`는 첫 구간을 1로 세는 위치다. 미일치는 `none`과 0이다. 경로 이동, Git 파일·시스템 암호 파일, 기타 민감 파일, 관리, 인증·상태 확인, API 순으로 우선하고 동순위에서는 첫 일치를 남긴다. 예를 들어 `/.git/HEAD`는 `git_head`와 2, `/.env.local`은 `env_variant`와 1이다. `backup_prefix`, `env_prefix`는 접두어만으로도 생기며 `PathClass=other`일 수 있다. 일반 단어가 비슷하다는 이유로 관리 경로로 분류하지 않는다.
 - `RedirectClass`는 같은 호스트·경로의 HTTP→HTTPS 전환(`https_upgrade`), 로그인 경로(`login`), 외부 이동(`external`), 기타 내부 이동(`local`), 판별 불가(`missing`), 이동 없음(`none`)이다. 301·302 상태만으로 앱 응답을 단정하지 않는다. 같은 `TraceId`의 접근 기록에서 `OriginStatus`와 `DownstreamStatus`를 비교한다. `ContentClass`는 응답 콘텐츠 유형, `ResponseBytes`는 미들웨어가 쓴 바이트 수다. 전송 인코딩 이후의 크기와 다를 수 있다. 스트림에는 세 필드가 없다.
 - `QueryCount`는 구분자로 센 항목 수다. `QueryClass`는 리다이렉트, 자격증명, 검색, 페이지 이동, 스크립트·SQL 패턴 등을 분류한다. 경로와 쿼리는 각각 앞 4096바이트, 경로는 최대 12개 구간을 쓰며 초과하면 `TargetTruncated=true`다.
