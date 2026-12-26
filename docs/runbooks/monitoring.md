@@ -1,0 +1,57 @@
+# 관측 설정 복구
+
+[Grafana 설정](../../monitoring/grafana/)은 운영 담당자가 수동으로 복구할 때 쓴다. Argo CD가 읽는 `infrastructure/monitoring`과 분리되어 있어 병합만으로 운영 설정이 바뀌지 않는다. 로그·메트릭 원본, 계정, 폴더 권한, 알림 전송 설정은 포함하지 않는다.
+
+## Grafana 복구
+
+1. 복구할 커밋을 고른다. 저장소 루트에서 `python3 -m unittest discover -s tests -p test_grafana_recovery.py`로 파일 구성과 참조를 검사한다. 기존 인스턴스라면 변경 전에 대시보드, 규칙, 연락 지점, 알림 정책과 폴더 권한을 비공개로 백업한다. 같은 UID로 다른 항목이 있으면 덮어쓰지 않는다.
+2. 대상 조직에서 대시보드용 폴더와 경보용 폴더를 정하고 이름과 UID를 비공개 복구 기록에 적는다. 폴더는 공유해도 된다. 기존 접근 권한을 복구하고 아래 대응표를 Git 밖 작업 사본에 적용한다. 데이터소스 접속 정보와 인증 값, 웹훅 주소는 운영자가 기존 비밀 저장소에서 가져와 대상 UI에만 입력한다.
+3. `homelab-*.json` 6개를 대시보드 가져오기 화면에서 지정한 폴더로 가져온다. UID는 파일명에서 확장자를 뺀 값으로 유지한다. 요청 목록에서 추적 화면으로 가는 링크와 감사 화면, 앱 필터를 확인한다. 다른 UID가 필요하면 대시보드와 메시지의 `/d/<UID>/` 링크도 함께 바꾼다.
+4. [경보 그룹](../../monitoring/grafana/alert-groups.json)은 수동 입력용 배열이다. 각 그룹의 `title`과 초 단위 `interval`로 같은 경보 폴더에 평가 그룹을 만든다. `k3s-health`는 30초에 7개, `home-observability`는 1분에 4개, `home-destinations`는 10분에 1개다. 같은 UID의 기존 규칙부터 대조한다. UI가 UID를 생성하면 원본과 새 UID 대응을 기록한다.
+5. 알림 전송을 차단한 상태에서 Grafana 관리 규칙을 복원한다. A의 쿼리, 조회 범위와 즉시 조회 설정, B의 임계값과 비교 연산자, 조건, 대기 시간, 데이터 없음·오류 처리, 라벨과 주석을 각 규칙대로 옮긴다. 새 목적지 규칙은 과거 7일과 최근 10분을 비교하므로 복구 직후에는 데이터 범위도 확인한다.
+6. [메시지](../../monitoring/grafana/message-template.json)의 `template` 문자열을 JSON으로 디코딩한 뒤 기존 Webhook 연락 지점의 [Custom Payload](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/)에 넣는다. 설치 버전에서 이 기능과 `data.ToJSON`을 지원하는지 확인한다. 전송 대상과 알림 정책은 비공개 백업에서 복구한다.
+7. 정책에서 `alertname`, `notify`, `area`별로 그룹을 분리한다. 미리보기에서 발생 시 `quiet` 3개는 멘션이 없고 `urgent` 2개와 `notify`가 없는 7개는 `<!here>`가 붙는지 확인한다. 복구 시에는 모두 멘션이 없다. 서로 섞이면 공통 라벨이 사라져 잘못 멘션할 수 있다. 실제 테스트 메시지는 보내지 않는다. 쿼리와 경보 평가 결과를 확인한 뒤 운영 담당자가 전송 재개 여부를 결정한다.
+
+| 원본 | 대상 인스턴스에서 맞출 값 |
+| --- | --- |
+| `homelab-vm`, `homelab-loki` | 각각 Prometheus 호환 VictoriaMetrics와 Loki의 UID다. 대시보드·변수의 `datasource.uid`, 경보의 `datasourceUid`와 `model.datasource.uid`를 함께 맞춘다. 내부 표현식 `__expr__`는 유지한다. |
+| `__GRAFANA_ORIGIN__` | 끝 슬래시 없는 Grafana 기본 URL로 세 곳을 바꾼다. 하위 경로 설치라면 대시보드 내부의 루트 기준 링크도 확인한다. |
+| `cluster="k3s"`, `job`, `namespace` | 수집 라벨, 앱 목록과 목적지 제외 조건을 대조한다. Grafana의 변수 표현식은 보존하고 IP·호스트·추적 ID에 실제 조회값을 저장하지 않는다. |
+
+복구에 실패하면 전송 차단을 유지하고 이번에 만든 항목만 분리한다. 비공개 백업이나 직전 정상 커밋의 파일을 같은 대응표로 다시 복구한다. 폴더 권한, 규칙의 평가·일시정지 상태와 연락 지점, 정책까지 이전 상태와 대조한다. Git 변경만 되돌려도 UI에는 반영되지 않는다.
+
+## TrueNAS Custom App의 Loki 보관 정책 제안 (미적용)
+
+NAS 인증 세션 만료로 운영 변경을 보류했다. 아래 기간은 목표이며 실제 보관 기간은 확인하지 않았다. Grafana 복구와 별도로 검토한다.
+
+[수집 설정](../../infrastructure/monitoring/config.alloy)은 프록시의 `kind`를 JSON 본문에 남기고 최종 스트림 라벨에서는 제외한다. Loki 보관 선택자는 본문을 검색할 수 없다. **두 job에서 접근·보안 분류를 스트림 라벨로 제공하고 확인하기 전에는 아래 예시를 적용하지 않는다.** 라벨이 없으면 해당 로그도 기본 30일로 분류된다. job만 선택하면 일반 운영 로그까지 90일이 된다. 감사용 `event="sms_audit"`도 실제 스트림 라벨인지 확인한다.
+
+기존 파일시스템 저장소를 쓰는 단일 Loki의 설정 일부다. TrueNAS Custom App이 마운트하는 Loki 설정에서 기존 키와 합치고 작업 디렉터리는 쓰기 가능한 영구 볼륨으로 지정한다. 저장소가 다르면 삭제 요청 저장소도 그 구성에 맞춘다.
+
+```yaml
+compactor:
+  working_directory: <persistent_compactor_directory>
+  compaction_interval: 10m
+  retention_enabled: true
+  retention_delete_delay: 2h
+  delete_request_store: filesystem
+limits_config:
+  retention_period: 720h  # 일반 30일
+  retention_stream:
+    - selector: '{job=~"traefik|central-egress",kind=~"access|security"}'
+      priority: 10
+      period: 2160h  # 접근과 보안 분류 90일
+    - selector: '{job=~"argocd|postgresql|node-auth"}'
+      priority: 20
+      period: 4320h  # 감사 180일
+    - selector: '{event="sms_audit"}'
+      priority: 20
+      period: 4320h  # SMS 감사 180일
+```
+
+[Grafana Loki 보관 문서](https://grafana.com/docs/loki/latest/operations/storage/retention/)를 기준으로 다음을 점검한다.
+
+1. TSDB 또는 BoltDB Shipper 단일 저장소의 인덱스 주기는 24시간이어야 한다. Compactor는 한 인스턴스만 실행하고 재시작 후에도 삭제 표시 파일을 보존한다. 예시의 압축 주기는 10분이다. 공식 문서의 기본 계산으로 보관 검사는 15분마다 실행하며 표시 후 청크 삭제까지 2시간 더 기다린다. 설치 버전의 실제 주기도 대조한다.
+2. 높은 우선순위가 먼저 적용된다. 테넌트별 스트림 설정이 있으면 전역 선택자가 무시될 수 있다. 조회 기간 제한도 감사 로그 180일 조회를 허용하는지 확인한다.
+3. 분류별 하루 저장량에 목표 일수를 곱해 합산하고 인덱스, 압축 작업, 삭제 지연과 스냅샷 공간을 더한다. 여유 디스크와 증가율을 감시한다. 보관 기간으로 디스크 사용량 상한을 보장할 수 없다.
+4. 변경 전에 기존 설정과 데이터를 백업한다. 설정을 저장하면 앱이 재시작될 수 있다. 적용 후에는 Compactor 오류와 새 스트림별 보관 경계를 확인한다. 기간 변경은 기존 수집분에 소급되지 않는다. 설정을 원복해도 삭제된 데이터는 백업에서 복구해야 한다.
