@@ -27,7 +27,7 @@ UPSTREAM_DIR = "/etc/egress-proxy/upstream-ca"
 LLM_KEYS_DIR = "/var/run/secrets/llm-keys"
 # CONNECT bind와 내부 와일드카드 bind가 기존 egress 터널을 모두 처리하므로, LLM 게이트웨이를 더해도
 # 두 블록의 원문은 그대로여야 한다.
-BINDS_BLOCK_SHA256 = "a0987e465a4e294290fbbfa61ef44d1eeefaad5bc05076e71dc886ebc0c00f44"
+BINDS_BLOCK_SHA256 = "72b3d3d66e8fd414dd3cc540c329028fe564e916b4c84e9e35ba5eb82bf74c73"
 # 사용자 지정 조건은 기본 5xx·연결 실패 판정을 대체하므로 세 조건을 모두 적는다.
 LLM_HEALTH = {
     "unhealthyExpression": "!has(response.code) || response.code == 429 || response.code >= 500",
@@ -345,12 +345,17 @@ class ManifestTest(unittest.TestCase):
             "key": f"{ISSUER_DIR}/issuer.key",
         })
         self.assertNotIn("tcpRoutes", listener)
-        route, = listener["routes"]
-        backend, = route["backends"]
-        self.assertEqual(backend, {
-            "dynamic": {},
-            "policies": {"backendTLS": {"root": f"{UPSTREAM_DIR}/{generator.DATA_KEY}"}},
-        })
+        websocket, default = listener["routes"]
+        self.assertEqual(websocket["matches"], [{
+            "path": {"pathPrefix": "/"},
+            "headers": [{"name": "upgrade", "value": {"regex": "(?i)websocket"}}],
+        }])
+        self.assertEqual(set(default), {"backends"})
+        backend_tls = {"backendTLS": {"root": f"{UPSTREAM_DIR}/{generator.DATA_KEY}"}}
+        self.assertEqual(websocket["backends"], [{
+            "dynamic": {}, "policies": {"http": {"version": "HTTP/1.1"}, **backend_tls},
+        }])
+        self.assertEqual(default["backends"], [{"dynamic": {}, "policies": backend_tls}])
 
     def test_gateway_has_no_bypass_and_keeps_default_admin_binding(self):
         for forbidden in ("insecure", "allowDynamicLoopback", "passthrough", "tcpRoutes", "hostnames",

@@ -28,6 +28,22 @@ data:
               cert: /var/run/secrets/egress-proxy/dynamic-ca/issuer.crt
               key: /var/run/secrets/egress-proxy/dynamic-ca/issuer.key
             routes:
+              # HTTP/2로 보내면 Upgrade 헤더가 빠져 외부 서버가 WebSocket 연결을 거절한다.
+              - name: websocket
+                matches:
+                  - path:
+                      pathPrefix: /
+                    headers:
+                      - name: upgrade
+                        value:
+                          regex: (?i)websocket
+                backends:
+                  - dynamic: {}
+                    policies:
+                      http:
+                        version: HTTP/1.1
+                      backendTLS:
+                        root: /etc/egress-proxy/upstream-ca/ca-bundle.pem
               - backends:
                   - dynamic: {}
                     policies:
