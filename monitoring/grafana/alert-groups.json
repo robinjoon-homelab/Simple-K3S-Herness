@@ -922,7 +922,7 @@
     "rules": [
       {
         "annotations": {
-          "summary": "기존 송신 이력이 있는 앱에서 최근 10분 동안 이전 7일에 없던 목적지를 사용했습니다. 수집 플랫폼과 출발 앱 미확인 건은 제외합니다."
+          "summary": "기존 송신 이력이 있는 앱에서 최근 10분 동안 이전 7일에 없던 호스트 또는 IP를 사용했습니다. 수집 플랫폼과 출발 앱 미확인 건은 제외합니다."
         },
         "condition": "B",
         "data": [
@@ -934,7 +934,7 @@
                 "uid": "homelab-loki"
               },
               "editorMode": "code",
-              "expr": "count((sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\" | __error__=\"\" | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [10m])) unless on(source,dest) sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\" | __error__=\"\" | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))) and on(source) sum by (source) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\" | __error__=\"\" | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))) or vector(0)",
+              "expr": "count((sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{.dest}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [10m])) unless on(source,dest) sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{.dest}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))) and on(source) sum by (source) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{.dest}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))) or vector(0)",
               "instant": true,
               "intervalMs": 30000,
               "maxDataPoints": 1000,
