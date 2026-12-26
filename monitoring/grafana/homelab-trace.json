@@ -335,6 +335,248 @@
         "type": "loki",
         "uid": "homelab-loki"
       },
+      "description": "실행마다 한 줄입니다. 표와 열 이름, 리터럴과 변수는 표시하지 않습니다. 구조 ID는 동일한 모양의 쿼리를 묶는 보조 단서입니다. 인식할 수 없는 경우에는 작업명만 표시됩니다.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "inspect": false
+          },
+          "noValue": "·"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "StartMs"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "시작 시각"
+              },
+              {
+                "id": "custom.width",
+                "value": 136
+              },
+              {
+                "id": "unit",
+                "value": "time:HH:mm:ss.SSS"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Service"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "앱"
+              },
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DbOperation"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "작업"
+              },
+              {
+                "id": "custom.width",
+                "value": 102
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DbShape"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "쿼리 구조"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DbFingerprint"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "구조 ID"
+              },
+              {
+                "id": "custom.width",
+                "value": 178
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "DurationMs"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "소요"
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "결과"
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SpanId"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "실행 ID"
+              },
+              {
+                "id": "custom.width",
+                "value": 176
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 23
+      },
+      "id": 6,
+      "options": {
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "footer": {
+          "show": false
+        },
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "direction": "backward",
+          "editorMode": "code",
+          "expr": "{job=\"app-traces\",cluster=\"k3s\"} |= `\"TraceId\":\"${trace:raw}\"` | json db=\"DbOperation\" | db!=\"\" | __error__=\"\"",
+          "maxLines": 1000,
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "DB 호출 · 실행 순서와 소요 시간",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "format": "json",
+            "keepTime": false,
+            "replace": true,
+            "source": "Line"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "StartMs",
+                "Service",
+                "DbOperation",
+                "DbShape",
+                "DbFingerprint",
+                "DurationMs",
+                "Status",
+                "SpanId"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "DbFingerprint": 4,
+              "DbOperation": 2,
+              "DbShape": 3,
+              "DurationMs": 5,
+              "Service": 1,
+              "SpanId": 7,
+              "StartMs": 0,
+              "Status": 6
+            },
+            "renameByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "desc": false,
+                "field": "StartMs"
+              }
+            ]
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "homelab-loki"
+      },
       "description": "응답은 클라이언트 기준이고 원본은 백엔드 기준입니다. 라우터가 없는 404도 포함합니다.",
       "fieldConfig": {
         "defaults": {
@@ -561,7 +803,7 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 31
       },
       "id": 3,
       "options": {
@@ -787,7 +1029,7 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 29
+        "y": 37
       },
       "id": 4,
       "options": {
@@ -1091,7 +1333,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 35
+        "y": 43
       },
       "id": 5,
       "options": {
@@ -1175,6 +1417,180 @@
                 "field": "StartMs"
               }
             ]
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "loki",
+        "uid": "homelab-loki"
+      },
+      "description": "SMS 요청에서만 나타납니다.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true,
+            "inspect": false
+          },
+          "noValue": "·"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "시각"
+              },
+              {
+                "id": "custom.width",
+                "value": 160
+              },
+              {
+                "id": "unit",
+                "value": "time:HH:mm:ss.SSS"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Action"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "작업"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Caller"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "접근 유형"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "응답"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Result"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "결과"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SpanId"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "작업 ID"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 51
+      },
+      "id": 7,
+      "options": {
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "footer": {
+          "show": false
+        },
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "direction": "backward",
+          "editorMode": "code",
+          "expr": "{job=\"sms\",cluster=\"k3s\",event=\"sms_audit\"} |= `\"TraceId\":\"${trace:raw}\"`",
+          "maxLines": 200,
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "title": "SMS · 이 요청에서 발생한 감사 이벤트",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "format": "json",
+            "keepTime": true,
+            "replace": true,
+            "source": "Line"
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "Action",
+                "Caller",
+                "Status",
+                "Result",
+                "SpanId"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "Action": 1,
+              "Caller": 2,
+              "Result": 4,
+              "SpanId": 5,
+              "Status": 3,
+              "Time": 0
+            },
+            "renameByName": {}
           }
         }
       ],
