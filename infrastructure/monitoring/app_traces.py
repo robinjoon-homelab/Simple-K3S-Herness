@@ -10,6 +10,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from db_shape import summarize
 from google.protobuf.message import DecodeError
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
@@ -49,6 +50,7 @@ def project(service, pod, span):
     operation = (db if db in DB_OPS else "DB") if is_db else (
         method if method in METHODS else "HTTP" if method else kind
     )
+    shape, fingerprint = summarize(a.get("db.query.text") or a.get("db.statement"), db)
     return {
         "TraceId": span.trace_id.hex(), "SpanId": span.span_id.hex(),
         "ParentSpanId": span.parent_span_id.hex() if any(span.parent_span_id) else "",
@@ -57,6 +59,7 @@ def project(service, pod, span):
         "SpanKind": kind, "Service": service, "Pod": pod, "Operation": operation,
         "Peer": peer if peer in PEERS else "database" if is_db else "external" if kind == "CLIENT" and method else "",
         "DbOperation": operation if is_db else "",
+        "DbShape": shape, "DbFingerprint": fingerprint,
         "HttpStatus": status if isinstance(status, int) and 100 <= status <= 599 else 0,
         "Status": {1: "OK", 2: "ERROR"}.get(span.status.code, "UNSET"),
     }

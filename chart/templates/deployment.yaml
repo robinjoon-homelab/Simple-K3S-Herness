@@ -1,6 +1,9 @@
 {{- if eq .Values.workload.kind "deployment" }}
 {{- $egressEnabled := include "homelab.egress.enabled" . }}
 {{- $defaults := required "platform.resourceRequests is required" (.Values.platform | default dict).resourceRequests }}
+{{- $tracing := .Values.platform.tracing | default dict }}
+{{- $java := and (not (empty $egressEnabled)) (has .Values.metadata.name ($tracing.javaApps | default list)) }}
+{{- $python := and $egressEnabled (eq .Values.metadata.name "deploy-api") $tracing.deployApi }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -61,9 +64,29 @@ spec:
               readOnly: true
             - name: platform-egress-trust
               mountPath: /trust
+        {{- if $java }}
+        - name: platform-java-agent
+          image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.34.0-2@sha256:6272bee5e263ef2afbed5836b7e34aa21d85061f8c9c8c54006f469f2d907583
+          command: [cp, /javaagent.jar, /agent/javaagent.jar]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 10m, memory: 8Mi}
+            limits: {memory: 64Mi}
+          volumeMounts:
+            - name: platform-java-agent
+              mountPath: /agent
+        {{- end }}
       {{- end }}
       containers:
       {{- range .Values.workload.containers }}
+        {{- $app := eq .name "app" }}
+        {{- $instrument := and $app (or $java $python) }}
         {{- $requests := (.resources | default dict).requests | default dict }}
         - name: {{ .name | quote }}
           image: {{ printf "%s:%s" .image.repository .image.tag | quote }}
@@ -71,6 +94,15 @@ spec:
             requests:
               cpu: {{ $requests.cpu | default $defaults.cpu | quote }}
               memory: {{ $requests.memory | default $defaults.memory | quote }}
+          {{- if $instrument }}
+          {{- range .ports }}
+          {{- if eq .name "http" }}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 3
+          {{- end }}
+          {{- end }}
+          {{- end }}
           {{- if .ports }}
           ports:
           {{- range .ports }}
@@ -81,13 +113,19 @@ spec:
           {{- if or $egressEnabled $.Values.database .env }}
           env:
           {{- if $egressEnabled }}
-            {{- include "homelab.egress.env" $ | nindent 12 }}
+            {{- include "homelab.egress.env" (dict "Values" $.Values "javaAgent" (and $app $java)) | nindent 12 }}
+          {{- end }}
+          {{- if $instrument }}
+            {{- include "homelab.tracing.env" $ | nindent 12 }}
           {{- end }}
           {{- if $.Values.database }}
             - name: DB_HOST
               value: {{ required "platform.database.host is required when database is declared" $.Values.platform.database.host | quote }}
           {{- end }}
           {{- range .env }}
+            {{- if and $instrument (hasPrefix "OTEL_" .name) }}
+              {{- fail "OTEL_ environment variables are managed by the platform" }}
+            {{- end }}
             {{- if and $egressEnabled (has .name (list "HTTPS_PROXY" "https_proxy" "HTTP_PROXY" "http_proxy" "ALL_PROXY" "all_proxy" "NO_PROXY" "no_proxy" "SSL_CERT_FILE" "SSL_CERT_DIR" "REQUESTS_CA_BUNDLE" "CURL_CA_BUNDLE" "JAVA_TOOL_OPTIONS")) }}
               {{- fail "egress proxy and trust environment variables are managed by the platform" }}
             {{- end }}
@@ -141,6 +179,11 @@ spec:
               mountPath: /etc/platform-egress-trust
               readOnly: true
           {{- end }}
+          {{- if and $app $java }}
+            - name: platform-java-agent
+              mountPath: /opt/platform-java-agent
+              readOnly: true
+          {{- end }}
           {{- range .volumeMounts }}
             - name: {{ .name | quote }}
               mountPath: {{ .mountPath | quote }}
@@ -164,7 +207,14 @@ spec:
           emptyDir:
             sizeLimit: 8Mi
       {{- end }}
+      {{- if $java }}
+        - name: platform-java-agent
+          emptyDir: {sizeLimit: 40Mi}
+      {{- end }}
       {{- range .Values.workload.volumes }}
+        {{- if and $java (eq .name "platform-java-agent") }}
+          {{- fail "platform-java-agent volume is managed by the platform" }}
+        {{- end }}
         {{- if and $egressEnabled (has .name (list "platform-egress-ca" "platform-egress-trust")) }}
           {{- fail "egress CA and trust volumes are managed by the platform" }}
         {{- end }}

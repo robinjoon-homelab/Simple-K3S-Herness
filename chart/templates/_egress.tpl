@@ -24,5 +24,5 @@
 - name: CURL_CA_BUNDLE
   value: /etc/platform-egress-ca/ca.crt
 - name: JAVA_TOOL_OPTIONS
-  value: {{ printf "-Dhttps.proxyHost=%s -Dhttps.proxyPort=%v -Dhttp.nonProxyHosts=localhost|127.*|[::1]|*.svc|*.svc.cluster.local|*.cluster.local|10.42.*|10.43.* -Djavax.net.ssl.trustStore=/etc/platform-egress-trust/inspection.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=changeit" .Values.platform.egress.proxyHost .Values.platform.egress.proxyPort | quote }}
+  value: {{ printf "-Dhttps.proxyHost=%s -Dhttps.proxyPort=%v -Dhttp.nonProxyHosts=localhost|127.*|[::1]|*.svc|*.svc.cluster.local|*.cluster.local|10.42.*|10.43.* -Djavax.net.ssl.trustStore=/etc/platform-egress-trust/inspection.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=changeit%s" .Values.platform.egress.proxyHost .Values.platform.egress.proxyPort (ternary " -javaagent:/opt/platform-java-agent/javaagent.jar" "" .javaAgent) | quote }}
 {{- end -}}

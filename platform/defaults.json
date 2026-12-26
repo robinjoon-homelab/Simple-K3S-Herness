@@ -16,6 +16,10 @@
         "kind": "ClusterIssuer"
       }
     },
+    "tracing": {
+      "javaApps": ["agent-docs", "agent-mailbox", "notion-blog", "scraping-platform", "sms"],
+      "deployApi": true
+    },
     "egress": {
       "proxyHost": "egress-proxy.central-egress.svc.cluster.local",
       "proxyPort": 3128,
