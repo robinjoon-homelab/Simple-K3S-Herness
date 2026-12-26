@@ -169,9 +169,56 @@ loki.source.kubernetes "apps" {
 }
 
 loki.process "safe" {
-	stage.drop {
-		expression          = `(?i)(authorization|bearer|basic\s+[\w+/=]+|cookie|token|header|x-[-\w]+\s*:|user-agent|referer|forwarded|auth[-_ ]?key|access[-_ ]?key|signature|passphrase|pwd\s*[:=]|-----BEGIN|[a-z0-9_+/=-]{40,}|password|passwd|secret|api[-_ ]?key|credential|session|private[-_ ]?key|github_pat_|gh[pousr]_|sk-|eyJ[A-Za-z0-9_-]+\.|https?://[^/ ]+@|\?[^ ]+=)`
-		drop_counter_reason = "sensitive"
+	stage.match {
+		selector = `{job="sms"} |= "sms_audit"`
+
+		stage.json {
+			expressions = {action = "action", result = "outcome", caller = "caller", status = "status", trace = "trace_id", span = "span_id"}
+		}
+
+		stage.replace {
+			expression = `(?s)^(.*)$`
+			replace    = `{"kind":"audit","Action":"invalid"}`
+		}
+
+		stage.template {
+			source   = "audit"
+			template = `{{- $action := regexFind "^(login|logout|access|namespace_list|secret_(list|read|create|update)|ci_(list|read|create|update|delete)|policy_(list|read|create|update|activate|delete))$" (.action | default "") -}}
+{{- $result := regexFind "^(success|denied|failure)$" (.result | default "") -}}
+{{- $caller := regexFind "^(operator|ci|agent)$" (.caller | default "") -}}
+{{- $trace := regexFind "^[0-9a-f]{32}$" (.trace | default "") -}}
+{{- $span := regexFind "^[0-9a-f]{16}$" (.span | default "") -}}
+{{- dict "kind" "audit" "Action" ($action | default "invalid") "Caller" $caller "Result" $result "Status" (.status | int) "TraceId" $trace "SpanId" $span | toJson -}}`
+		}
+
+		stage.output {
+			source = "audit"
+		}
+
+		stage.static_labels {
+			values = {event = "sms_audit"}
+		}
+	}
+
+	stage.match {
+		selector = `{job=~".+",event!="sms_audit"}`
+
+		stage.replace {
+			expression = `(?is)^(.*(authorization|bearer|basic\s+[\w+/=]+|cookie|token|header|x-[-\w]+\s*:|user-agent|referer|forwarded|auth[-_ ]?key|access[-_ ]?key|signature|passphrase|pwd\s*[:=]|-----BEGIN|[a-z0-9_+/=-]{40,}|password|passwd|secret|api[-_ ]?key|credential|session|private[-_ ]?key|github_pat_|gh[pousr]_|sk-|eyJ[A-Za-z0-9_-]+\.|https?://[^/ ]+@|\?[^ ]+=).*)$`
+			replace    = `{{- $a := "sensitive" -}}
+{{- if regexMatch "(?i)login|authentication|authorization|bearer|session|password" .Value }}{{ $a = "auth" }}
+{{- else if regexMatch "(?i)cookie" .Value }}{{ $a = "browser_state" }}
+{{- else if regexMatch "(?i)secret|token|credential|key" .Value }}{{ $a = "protected_value" }}{{ end -}}
+{{- $r := "unknown" -}}
+{{- if regexMatch "(?i)failure|failed|denied|forbidden|unauthorized|invalid" .Value }}{{ $r = "failure" }}
+{{- else if regexMatch "(?i)success|accepted" .Value }}{{ $r = "success" }}{{ end -}}
+{{- dict "kind" "audit" "Action" $a "Result" $r | toJson -}}`
+		}
+		// 요약 처리에 실패한 경우에도 원문 전송을 막는다.
+		stage.drop {
+			expression          = `(?i)(authorization|bearer|basic\s+[\w+/=]+|cookie|token|header|x-[-\w]+\s*:|user-agent|referer|forwarded|auth[-_ ]?key|access[-_ ]?key|signature|passphrase|pwd\s*[:=]|-----BEGIN|[a-z0-9_+/=-]{40,}|password|passwd|secret|api[-_ ]?key|credential|session|private[-_ ]?key|github_pat_|gh[pousr]_|sk-|eyJ[A-Za-z0-9_-]+\.|https?://[^/ ]+@|\?[^ ]+=)`
+			drop_counter_reason = "sensitive"
+		}
 	}
 
 	// Loki의 7일 제한에 전송 여유 1분을 두고, 오래된 줄이 새 배치에 섞이지 않게 한다.
@@ -187,7 +234,7 @@ loki.process "safe" {
 	}
 
 	stage.label_keep {
-		values = ["namespace", "pod", "container", "service", "job"]
+		values = ["namespace", "pod", "container", "service", "job", "event"]
 	}
 	forward_to = [loki.write.nas.receiver]
 }
@@ -254,15 +301,16 @@ loki.process "infra" {
 
 		stage.json {
 			expressions = {
-				method     = "RequestMethod", host         = "RequestHost", code     = "DownstreamStatus",
-				origin     = "OriginStatus", duration      = "Duration", sent        = "DownstreamContentSize",
-				received   = "RequestContentSize", router  = "RouterName", backend   = "ServiceName",
-				protocol   = "RequestProtocol", entrypoint = "entryPointName", peer  = "ClientAddr",
-				kind       = "kind", started               = "StartedAt", startUTC   = "StartUTC", remote  = "ClientHost", endpoint = "EntryPointName",
-				pathClass  = "PathClass", pathShape        = "PathShape", queryClass = "QueryClass", count = "QueryCount",
-				reqHeaders = "RequestHeaders", resHeaders  = "ResponseHeaders",
-				reqBody    = "RequestBody", resBody        = "ResponseBody",
-				reqCut     = "RequestTruncated", resCut    = "ResponseTruncated", targetCut = "TargetTruncated",
+				link       = `"downstream_observer/trace"`, trace = "TraceId", span         = "SpanId", serial = "RequestCount",
+				method     = "RequestMethod", host                = "RequestHost", code     = "DownstreamStatus",
+				origin     = "OriginStatus", duration             = "Duration", sent        = "DownstreamContentSize",
+				received   = "RequestContentSize", router         = "RouterName", backend   = "ServiceName",
+				protocol   = "RequestProtocol", entrypoint        = "entryPointName", peer  = "ClientAddr",
+				kind       = "kind", started                      = "StartedAt", startUTC   = "StartUTC", remote  = "ClientHost", endpoint = "EntryPointName",
+				pathClass  = "PathClass", pathShape               = "PathShape", queryClass = "QueryClass", count = "QueryCount",
+				reqHeaders = "RequestHeaders", resHeaders         = "ResponseHeaders",
+				reqBody    = "RequestBody", resBody               = "ResponseBody",
+				reqCut     = "RequestTruncated", resCut           = "ResponseTruncated", targetCut = "TargetTruncated",
 			}
 		}
 
@@ -311,6 +359,8 @@ loki.process "infra" {
 {{- $out := dict "kind" "access" "RequestMethod" $method "RequestHost" $host "DownstreamStatus" (.code | default 0 | int) -}}
 {{- if and (eq .job "traefik") (eq (.kind | default "") "security") -}}
 {{- $_ := set $out "kind" "security" -}}
+{{- $_ := set $out "TraceId" (regexFind "^[0-9a-f]{32}$" (.trace | default "")) -}}
+{{- $_ := set $out "SpanId" (regexFind "^[0-9a-f]{16}$" (.span | default "")) -}}
 {{- $_ := set $out "ClientHost" (regexFind "^[a-fA-F0-9:.]{2,45}$" (.remote | default "")) -}}
 {{- $_ := set $out "EntryPointName" (regexFind "^(web|websecure)$" (.endpoint | default "")) -}}
 {{- $_ := set $out "StartedAt" (regexFind "^[0-9T:.Z+-]{20,35}$" (.started | default "")) -}}
@@ -328,6 +378,16 @@ loki.process "infra" {
 {{- $_ := set $out "ResponseTruncated" (eq (toString .resCut) "true") -}}
 {{- $_ := set $out "TargetTruncated" (eq (toString .targetCut) "true") -}}
 {{- else if eq .job "traefik" -}}
+{{- $link := regexFind "^[0-9a-f]{48}$" (.link | default "") -}}
+{{- if $link -}}
+{{- $_ := set $out "TraceId" (substr 0 32 $link) -}}
+{{- $_ := set $out "SpanId" (substr 32 48 $link) -}}
+{{- else -}}
+{{- $_ := set $out "TraceId" (printf "%v:%v:%v" .pod .serial .startUTC | sha256sum | trunc 32) -}}
+{{- $_ := set $out "SpanId" "" -}}
+{{- end -}}
+{{- $_ := set $out "ParentSpanId" "" -}}
+{{- $_ := set $out "DurationMs" (divf (.duration | int64) 1000000) -}}
 {{- $_ := set $out "StartUTC" (regexFind "^[0-9T:.Z+-]{20,35}$" (.startUTC | default "")) -}}
 {{- $_ := set $out "RouteMatched" (ne (.router | default "") "") -}}
 {{- $_ := set $out "OriginStatus" (.origin | int) -}}
@@ -341,6 +401,14 @@ loki.process "infra" {
 {{- $_ := set $out "ClientHost" (.client | default "") -}}
 {{- else if .ms -}}
 {{- $_ := set $out "DurationMs" (.ms | float64) -}}
+{{- end -}}
+{{- $utc := coalesce (get $out "StartUTC") (get $out "StartedAt") "" -}}
+{{- if and $utc (regexMatch "^[0-9-]{10}T[0-9:]{8}([.][0-9]+)?Z$" $utc) -}}
+{{- $sec := toDate "2006-01-02T15:04:05Z07:00" $utc | unixEpoch | int64 -}}
+{{- $frac := trimPrefix "." (regexFind "[.][0-9]+" $utc) -}}
+{{- if gt $sec 0 -}}
+{{- $_ := set $out "StartMs" (add (mul $sec 1000) (atoi (substr 0 3 (printf "%s000" $frac)))) -}}
+{{- end -}}
 {{- end -}}
 {{- toJson $out -}}
 {{- else -}}

@@ -43,6 +43,8 @@ spec:
 
               import (
                   "context"
+                  "crypto/rand"
+                  "encoding/hex"
                   "encoding/json"
                   "io"
                   "net"
@@ -250,6 +252,17 @@ spec:
                   return signal(v), s.truncated
               }
               func observe(next http.Handler, w http.ResponseWriter, r *http.Request) {
+                  // 공개 요청의 추적 문맥을 신뢰하지 않는다.
+                  for _, key := range []string{"Traceparent", "Tracestate", "Baggage", "B3", "X-B3-Traceid", "X-B3-Spanid", "X-B3-Sampled"} {
+                      r.Header.Del(key)
+                  }
+                  id := make([]byte, 24)
+                  rand.Read(id)
+                  trace := hex.EncodeToString(id[:16])
+                  span := hex.EncodeToString(id[16:])
+                  r.Header.Set("Traceparent", "00-"+trace+"-"+span+"-01")
+                  // HTTP 필드 이름에 쓸 수 없는 내부 키를 처리 종료 시점에만 로그 맵에 넣는다.
+                  defer func() { w.Header().Set("observer/trace", trace+span) }()
                   start := time.Now().UTC().Format(time.RFC3339Nano)
                   host := r.Host
                   if h, _, err := net.SplitHostPort(host); err == nil {
@@ -270,7 +283,7 @@ spec:
                       entry = "websecure"
                   }
                   row := map[string]interface{}{
-                      "EntryPointName": entry,
+                      "EntryPointName": entry, "TraceId": trace, "SpanId": span,
                       "kind":           "security", "StartedAt": start, "RequestHost": host, "ClientHost": peer, "RequestMethod": m,
                       "PathClass": pc, "PathShape": ps, "QueryClass": qc, "QueryCount": qn,
                       "RequestHeaders":  headers(r.Header, false),
@@ -332,6 +345,7 @@ spec:
           general:
             defaultmode: drop
             names:
+              RequestCount: keep
               StartUTC: keep
               ClientAddr: keep
               RequestMethod: keep
@@ -347,6 +361,8 @@ spec:
               entryPointName: keep
           headers:
             defaultmode: drop
+            names:
+              observer/trace: keep
     ports:
       web:
         http:
