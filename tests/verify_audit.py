@@ -18,8 +18,11 @@ def check(directory):
     code += CONFIG[CONFIG.index('loki.process "audit"'):CONFIG.index('discovery.relabel "infra_logs"')]
     code += CONFIG[CONFIG.index('loki.process "infra"'):]
     code = code.replace('loki.write.nas.receiver', 'loki.echo.test.receiver')
-    code = code.replace('discovery.relabel.apps.output',
-                        '[{"service"="example","namespace"="example","__meta_kubernetes_pod_ip"="192.0.2.1"}]')
+    # 같은 Pod의 여러 포트와 서로 다른 앱이 같은 주소로 관측된 경우를 구분한다.
+    targets = [("example", 1), ("example", 1), ("other", 2), ("old", 3), ("new", 3)]
+    source = [f'{{"service"="{app}", "namespace"="{app}", "__meta_kubernetes_pod_ip"="192.0.2.{ip}"}}'
+              for app, ip in targets]
+    code = code.replace('discovery.relabel.apps.output', "[" + ", ".join(source) + "]")
     now = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
     access = dict(kind="access", StartedAt=now, TraceId="a"*32, SpanId="b"*16, ParentSpanId="c"*16,
                   RequestMethod="GET", RequestHost="example.org", SourceIP="192.0.2.1", Signal="xss",
@@ -38,6 +41,9 @@ def check(directory):
         ("audit", "sudo", ["pam_unix(sudo:session): session opened for FAKE", "FAKE"]),
         ("infra", "central-egress", [legacy]),
         ("infra", "central-egress", [legacy, json.dumps(access),
+                                     json.dumps(dict(access, SourceIP="192.0.2.2")),
+                                     json.dumps(dict(access, SourceIP="192.0.2.3")),
+                                     json.dumps(dict(access, SourceIP="192.0.2.4")),
                                      json.dumps(dict(access, StartedAt="2020-01-01T00:00:00Z"))]),
     ]
     for i, (receiver, service, lines) in enumerate(cases):
@@ -62,14 +68,20 @@ def check(directory):
     assert "FAKE" not in output
     labels = [json.loads(m) for m in re.findall(r' labels=(".*?") entry=', output)]
     assert sum('kind="audit"' in x for x in labels) == 8
-    assert sum('kind="access"' in x for x in labels) == 3
+    assert sum('kind="access"' in x for x in labels) == 6
     assert sum('event="sms_audit"' in x for x in labels) == 1
     assert all("TraceId" not in x and "SourceIP" not in x for x in labels)
     rows = [json.loads(json.loads(m)) for m in re.findall(r' entry=(".*?") entry_timestamp=', output)]
     audit = [r for r in rows if r["kind"] == "audit"]
     assert sorted(r["Action"] for r in audit) == ["Create", "GetUserInfo", "auth", "authentication", "login", "login", "secret_read", "sudo"]
-    assert len(rows) == 11
-    assert sorted(r["SourceApp"] for r in rows if "SourceIP" in r) == ["example", "unknown"]
+    assert len(rows) == 14
+    current = {r["SourceIP"]: r for r in rows if r.get("StartedAt") == now}
+    for suffix, name in [(1, "example"), (2, "other"), (3, "unknown"), (4, "unknown")]:
+        row = current[f"192.0.2.{suffix}"]
+        assert row["SourceApp"] == name
+        assert row["SourceAttribution"] == ("unknown" if name == "unknown" else "live_ip_candidate")
+    old, = [r for r in rows if r.get("StartedAt", "").startswith("2020")]
+    assert old["SourceApp"] == old["SourceAttribution"] == "unknown"
     assert all(r["Signal"] == "xss" and "StartMs" in r for r in rows if "SourceIP" in r)
 
 
