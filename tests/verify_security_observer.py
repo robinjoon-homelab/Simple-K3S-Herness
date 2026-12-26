@@ -19,20 +19,35 @@ from tests.test_traefik_policy import parse_yaml_documents, RESOURCES, ROOT
 CASES = [
     ("/.git/HEAD", "/.git/HEAD", "git_head", 2, "sensitive"),
     ("/.git/config", "/.git/config", "git_config", 2, "sensitive"),
-    ("/.git/FAKE", "/.git/:unknown", "git_path", 1, "sensitive"),
+    ("/.git/Sample", "/.git/:unknown", "git_path", 1, "sensitive"),
     ("/.env.local", "/.env.local", "env_variant", 1, "sensitive"),
     ("/.env.backup", "/.env.backup", "env_variant", 1, "sensitive"),
-    ("/.env.FAKE", "/.env:unknown", "env_prefix", 1, "sensitive"),
-    ("/backup-FAKE.zip", "/backup:file.zip", "backup_prefix", 1, "sensitive"),
+    ("/.env.Sample", "/.env:unknown", "env_prefix", 1, "sensitive"),
+    ("/backup-Sample.zip", "/backup:file.zip", "backup_prefix", 1, "sensitive"),
     ("/backup.tar.gz", "/backup.tar.gz", "backup_name", 1, "sensitive"),
-    ("/api/FAKE.sql.gz", "/api/:file.sql.gz", "backup_extension", 2, "sensitive"),
+    ("/api/Sample.sql.gz", "/api/:file.sql.gz", "backup_extension", 2, "sensitive"),
     ("/api/users/567891/2e3be231-f1dc-49ce-a101-3b998ea64dae", "/api/users/:number/:uuid", "api", 1, "api"),
-    ("/.github/FAKE", "/:unknown/:unknown", "none", 0, "other"),
+    ("/.github/Sample", "/:unknown/:unknown", "none", 0, "other"),
     ("/administrator/healthcare", "/:unknown/:unknown", "none", 0, "other"),
     ("/backupGuide", "/backup:unknown", "backup_prefix", 1, "other"),
-    ("/assets/FAKE.png", "/assets/:file.png", "none", 0, "other"),
+    ("/assets/Sample.png", "/assets/:file.png", "none", 0, "other"),
     ("/.well-known/security.txt", "/.well-known/security.txt", "none", 0, "other"),
     ("/robots.txt", "/robots.txt", "none", 0, "other"),
+]
+
+
+PATHS = [
+    ("/Docs/Report%20Q1.pdf?code=FAKE", "/Docs/Report%20Q1.pdf"),
+    ("/docs/%22quoted%22/%ED%95%9C%EA%B8%80/%23link", "/docs/%22quoted%22/%ED%95%9C%EA%B8%80/%23link"),
+    ("/auth/token/FAKE/ok", "/auth/token/[redacted]/ok"),
+    ("/password/reset/FAKE", "/password/reset/[redacted]"),
+    ("/auth/verify/FAKE", "/auth/verify/[redacted]"),
+    ("/reset-password/FAKE", "/reset-password/[redacted]"),
+    ("/test/access_token=FAKE", "/test/access_token=[redacted]"),
+    ("/login/%70assword/FAKE", "/login/password/[redacted]"),
+    ("/test/ghp_FAKE", "/test/[redacted]"),
+    ("/test/eyJabc.FAKE.xyz", "/test/[redacted]"),
+    ("/" + "z"*4100, "/" + "z"*4095),
 ]
 
 
@@ -83,20 +98,20 @@ def check_http():
             return conn.getresponse()
 
         assert request("GET", "/FAKE", host="unknown.invalid").status == 404
-        for path, *_ in CASES:
+        for path, *_ in CASES + PATHS:
             reply = request("GET", path)
             assert reply.status == 302 and reply.getheader("Location") == "/login?next=FAKE"
             assert reply.read() == b"ok"
         for size in (42, 1024 * 1024):
             data = b'{"password":"FAKE"}' + b" " * size
-            reply = request("POST", "/api/FAKE?page=FAKE", data, Authorization="Bearer FAKE",
+            reply = request("POST", "/api/Sample?page=FAKE", data, Authorization="Bearer FAKE",
                             **{"Content-Type": "application/json"})
             assert reply.status == 201 and reply.read() == data
             assert reply.getheader("Set-Cookie") == "dummy=FAKE"
-        malformed = request("PUT", "/.env/FAKE?key=%ZZ", b"", **{"X-HTTP-Method-Override": "FAKE"})
+        malformed = request("PUT", "/.env/Sample?key=%ZZ", b"", **{"X-HTTP-Method-Override": "FAKE"})
         assert malformed.status == 501
         malformed.read()
-        reply = request("GET", "/admin/FAKE?token=FAKE", Accept="text/event-stream")
+        reply = request("GET", "/admin/Sample?token=FAKE", Accept="text/event-stream")
         assert reply.readline() == b"first\n" and not backend.resume.is_set()
         backend.resume.set()
         assert reply.read() == b"last\n"
@@ -157,7 +172,7 @@ def check(directory):
         proc.wait(timeout=10)
         reader.join()
         lines = "".join(captured)
-    assert all(v not in lines.lower() for v in ("fake", "567891", "2e3be231"))
+    assert "fake" not in lines.lower()
     (directory / "synthetic").write_text(lines)
     config = (ROOT / "infrastructure/monitoring/config.alloy").read_text()
     process = config[config.index('loki.process "infra"'):].replace("loki.write.nas.receiver", "loki.echo.test.receiver")
@@ -182,16 +197,23 @@ loki.source.file "test" {
     output = "".join(captured)
     assert "FAKE" not in output
     labels = [json.loads(m) for m in re.findall(r' labels=(".*?") entry=', output)]
-    assert sum('kind="security"' in x for x in labels) == 5 + len(CASES)
-    assert sum('kind="access"' in x for x in labels) == 6 + len(CASES)
+    assert sum('kind="security"' in x for x in labels) == 5 + (len(CASES) + len(PATHS))
+    assert sum('kind="access"' in x for x in labels) == 6 + (len(CASES) + len(PATHS))
     assert all("TraceId" not in x and "ClientHost" not in x for x in labels)
     entries = [json.loads(json.loads(m)) for m in re.findall(r' entry=(".*?") entry_timestamp=', output)]
     access = [e for e in entries if e["kind"] == "access"]
     events = [e for e in entries if e["kind"] == "security"]
-    assert sorted(r["DownstreamStatus"] for r in access) == [200, 201, 201, 301] + [302] * len(CASES) + [404, 501]
-    assert len(events) == 5 + len(CASES)
+    assert sorted(r["DownstreamStatus"] for r in access) == [200, 201, 201, 301] + [302] * (len(CASES) + len(PATHS)) + [404, 501]
+    assert len(events) == 5 + (len(CASES) + len(PATHS))
     redirects = [e for e in events if e["DownstreamStatus"] == 302]
-    assert sorted((e["PathShape"], e["PathRule"], e["PathSegment"], e["PathClass"]) for e in redirects) == sorted(c[1:] for c in CASES)
+    assert all("RequestPath" not in x for x in labels)
+    assert all("RequestPath" not in r for r in access)
+    by_path = {e["RequestPath"]: e for e in redirects}
+    assert sorted(e["RequestPath"] for e in redirects) == sorted([c[0] for c in CASES] + [p[1] for p in PATHS])
+    for _, expected in PATHS:
+        assert by_path[expected]["PathRedacted"] == ("[redacted]" in expected)
+        assert by_path[expected]["PathTruncated"] == (len(expected) == 4096)
+    assert sorted((e["PathShape"], e["PathRule"], e["PathSegment"], e["PathClass"]) for e in [by_path[c[0]] for c in CASES]) == sorted(c[1:] for c in CASES)
     assert all(e["RedirectClass"] == "login" and e["ContentClass"] == "html"
                and e["ResponseBytes"] == 2 for e in redirects)
     assert any(e.get("RedirectClass") == "https_upgrade" and e["DownstreamStatus"] == 301 for e in events)

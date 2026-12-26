@@ -176,6 +176,71 @@ spec:
                   return prefix + ":unknown"
               }
 
+              // 원래 이스케이프 표기를 보존한다. 비밀 검사에만 디코딩한 값을 쓴다.
+              var secretKey = regexp.MustCompile("(?i)^(token|access[-_]?token|refresh[-_]?token|id[-_]?token|api[-_]?key|password|passwd|secret|client[-_]?secret|private[-_]?key|bearer|reset[-_]?password|password[-_]?reset|magic[-_]?link|jsessionid)$")
+              var secretValue = regexp.MustCompile("(?i)(^|[^a-z0-9])(gh[pousr]_|github_pat_|sk-[a-z0-9_-]{16,}|eyJ[a-z0-9_-]+[.][a-z0-9_-]+[.]|AKIA[A-Z0-9]{16}|xox[baprs]-|-----BEGIN [A-Z ]*PRIVATE KEY|bearer[ :]+|basic[ :]+)")
+              var inlineKey = regexp.MustCompile("(?i)(^|[;&?/])(token|access[-_]?token|refresh[-_]?token|id[-_]?token|api[-_]?key|password|passwd|secret|client[-_]?secret|private[-_]?key|bearer|jsessionid)[=:]")
+
+              func escapedPath(u *url.URL) (string, bool, bool) {
+                  raw := u.EscapedPath()
+                  cut := len(raw) > 4096
+                  if cut {
+                      raw = raw[:4096]
+                      if j := strings.LastIndexByte(raw, '%'); j >= len(raw)-2 {
+                          raw = raw[:j]
+                      }
+                  }
+                  parts := strings.Split(raw, "/")
+                  redact, next := false, false
+                  prev := ""
+                  for i, part := range parts {
+                      if part == "" {
+                          continue
+                      }
+                      v, err := url.PathUnescape(part)
+                      if err != nil {
+                          parts[i] = "[redacted]"
+                          redact = true
+                          continue
+                      }
+                      // 비밀번호 재설정 라우트에서는 reset 다음 구간이 실제 비밀값이다.
+                      if prev == "password" && strings.EqualFold(v, "reset") && i+1 < len(parts) {
+                          next = true
+                          prev = "reset"
+                          continue
+                      }
+                      if next || secretValue.MatchString(v) {
+                          parts[i] = "[redacted]"
+                          redact = true
+                          next = false
+                          prev = ""
+                          continue
+                      }
+                      if idx := inlineKey.FindStringIndex(v); idx != nil {
+                          parts[i] = url.PathEscape(v[:idx[1]]) + "[redacted]"
+                          redact = true
+                      }
+                      fields := strings.Split(v, "/")
+                      for j, f := range fields {
+                          if secretKey.MatchString(f) || (prev == "auth" && (strings.EqualFold(f, "reset") || strings.EqualFold(f, "verify"))) {
+                              if j == len(fields)-1 {
+                                  next = true
+                              } else {
+                                  parts[i] = "[redacted]"
+                                  redact = true
+                              }
+                          }
+                          prev = strings.ToLower(f)
+                      }
+                  }
+                  safe := strings.Join(parts, "/")
+                  if len(safe) > 4096 {
+                      safe = safe[:4096]
+                      cut = true
+                  }
+                  return safe, cut, redact
+              }
+
               // 짧은 일반 경로보다 구체적인 파일 신호를 우선하고, 같은 우선순위에서는 첫 일치를 남긴다.
               func pathFields(s string) (string, string, string, int) {
                   segments := strings.Split(strings.ToLower(limit(s)), "/")
@@ -397,6 +462,7 @@ spec:
                   if !method.MatchString(m) {
                       m = "OTHER"
                   }
+                  path, cut, redacted := escapedPath(r.URL)
                   pc, ps, rule, segment := pathFields(r.URL.Path)
                   qc, qn := query(r.URL.RawQuery)
                   entry := "web"
@@ -406,10 +472,11 @@ spec:
                   row := map[string]interface{}{
                       "EntryPointName": entry, "TraceId": trace, "SpanId": span,
                       "kind":           "security", "StartedAt": start, "RequestHost": host, "ClientHost": peer, "RequestMethod": m,
+                      "RequestPath": path, "PathTruncated": cut, "PathRedacted": redacted,
                       "PathRule": rule, "PathSegment": segment,
                       "PathClass": pc, "PathShape": ps, "QueryClass": qc, "QueryCount": qn,
                       "RequestHeaders":  headers(r.Header, false),
-                      "TargetTruncated": len(r.URL.Path) > 4096 || len(r.URL.RawQuery) > 4096 || strings.Count(r.URL.Path, "/") > 12,
+                      "TargetTruncated": cut || len(r.URL.Path) > 4096 || len(r.URL.RawQuery) > 4096 || strings.Count(r.URL.Path, "/") > 12,
                   }
                   if r.Method == "CONNECT" || r.Header.Get("Upgrade") != "" || r.Method == "TRACE" || strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc") || strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
                       // 연결 전환이나 긴 스트림에는 원래 ResponseWriter를 그대로 넘긴다.

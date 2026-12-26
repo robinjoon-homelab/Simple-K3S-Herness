@@ -557,17 +557,18 @@ loki.process "infra" {
 
 		stage.json {
 			expressions = {
-				link       = `"downstream_observer/trace"`, trace = "TraceId", span         = "SpanId", serial = "RequestCount",
-				method     = "RequestMethod", host                = "RequestHost", code     = "DownstreamStatus",
-				origin     = "OriginStatus", duration             = "Duration", sent        = "DownstreamContentSize",
-				received   = "RequestContentSize", router         = "RouterName", backend   = "ServiceName",
-				protocol   = "RequestProtocol", entrypoint        = "entryPointName", peer  = "ClientAddr",
-				kind       = "kind", started                      = "StartedAt", startUTC   = "StartUTC", remote       = "ClientHost", endpoint = "EntryPointName",
-				rule       = "PathRule", segment                  = "PathSegment", redirect = "RedirectClass", content = "ContentClass", size   = "ResponseBytes",
-				pathClass  = "PathClass", pathShape               = "PathShape", queryClass = "QueryClass", count      = "QueryCount",
-				reqHeaders = "RequestHeaders", resHeaders         = "ResponseHeaders",
-				reqBody    = "RequestBody", resBody               = "ResponseBody",
-				reqCut     = "RequestTruncated", resCut           = "ResponseTruncated", targetCut = "TargetTruncated",
+				link        = `"downstream_observer/trace"`, trace = "TraceId", span               = "SpanId", serial = "RequestCount",
+				method      = "RequestMethod", host                = "RequestHost", code           = "DownstreamStatus",
+				origin      = "OriginStatus", duration             = "Duration", sent              = "DownstreamContentSize",
+				received    = "RequestContentSize", router         = "RouterName", backend         = "ServiceName",
+				protocol    = "RequestProtocol", entrypoint        = "entryPointName", peer        = "ClientAddr",
+				kind        = "kind", started                      = "StartedAt", startUTC         = "StartUTC", remote       = "ClientHost", endpoint = "EntryPointName",
+				rule        = "PathRule", segment                  = "PathSegment", redirect       = "RedirectClass", content = "ContentClass", size   = "ResponseBytes",
+				requestPath = "RequestPath", pathCut               = "PathTruncated", pathRedacted = "PathRedacted",
+				pathClass   = "PathClass", pathShape               = "PathShape", queryClass       = "QueryClass", count = "QueryCount",
+				reqHeaders  = "RequestHeaders", resHeaders         = "ResponseHeaders",
+				reqBody     = "RequestBody", resBody               = "ResponseBody",
+				reqCut      = "RequestTruncated", resCut           = "ResponseTruncated", targetCut = "TargetTruncated",
 			}
 		}
 
@@ -646,6 +647,11 @@ loki.process "infra" {
 {{- $_ := set $out "EntryPointName" (regexFind "^(web|websecure)$" (.endpoint | default "")) -}}
 {{- $_ := set $out "StartedAt" (regexFind "^[0-9T:.Z+-]{20,35}$" (.started | default "")) -}}
 {{- $_ := set $out "PathClass" (regexFind "^(auth|admin|health|api|sensitive|traversal|other)$" (.pathClass | default "")) -}}
+{{- if .requestPath -}}
+{{- $_ := set $out "RequestPath" (trunc 4096 (regexFind "^[^?#]*" .requestPath)) -}}
+{{- $_ := set $out "PathTruncated" (eq (toString .pathCut) "true") -}}
+{{- $_ := set $out "PathRedacted" (eq (toString .pathRedacted) "true") -}}
+{{- end -}}
 {{- $_ := set $out "PathRule" (regexFind "^(git_head|git_config|git_path|env_file|env_variant|env_prefix|backup_name|backup_prefix|backup_extension|system_passwd|traversal|admin|auth|health|api|none)$" (.rule | default "")) -}}
 {{- $_ := set $out "PathSegment" (.segment | int) -}}
 {{- $_ := set $out "PathShape" (regexFind "^(/(:masked|:number|:uuid|(backup|[.]env)?(:unknown|:file[.](sql[.]gz|tar[.]gz|bak|old|orig|backup|sql|dump|zip|gz|tgz|tar|7z|rar|php|jsp|asp|aspx|json|xml|yaml|yml|txt|html|js|css|map|png|jpg|svg|pdf|log|conf|ini))|HEAD|api|v[1-9]|actuator|health|metrics|prometheus|login|logout|auth|oauth|oauth2|admin|wp-admin|wp-login[.]php|manager|dashboard|console|config|debug|graphql|swagger|swagger-ui|index[.]html|robots[.]txt|favicon[.]ico|[.]well-known|[.]env|[.]git|etc|passwd|backup|static|assets|users|search|token|callback|register|password|reset|healthz|ready|readyz|livez|status|argocd|applications|docs|openapi[.]json|sitemap[.]xml|security[.]txt|manifest[.]json|signin|signup|wp-content|wp-includes|xmlrpc[.]php|phpmyadmin|server-status|[.]env[.](local|backup|bak|old|production|development|staging|test|dev|prod|example)|backup[.](sql[.]gz|tar[.]gz|sql|zip|bak|gz|tgz|tar|7z|rar|dump))?){1,12}$" (.pathShape | default "")) -}}
