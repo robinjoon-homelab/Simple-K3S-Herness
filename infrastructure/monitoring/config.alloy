@@ -196,7 +196,7 @@ loki.process "safe" {
 		}
 
 		stage.static_labels {
-			values = {event = "sms_audit"}
+			values = {event = "sms_audit", kind = "audit"}
 		}
 	}
 
@@ -221,6 +221,13 @@ loki.process "safe" {
 		}
 	}
 
+	stage.regex {
+		expression = `^\{"Action":"(?:auth|browser_state|protected_value|sensitive)","Result":"(?:success|failure|unknown)","kind":"(?P<summary>audit)"\}$`
+	}
+
+	stage.labels {
+		values = {kind = "summary"}
+	}
 	// Loki의 7일 제한에 전송 여유 1분을 두고, 오래된 줄이 새 배치에 섞이지 않게 한다.
 	stage.drop {
 		older_than          = "167h59m"
@@ -234,7 +241,7 @@ loki.process "safe" {
 	}
 
 	stage.label_keep {
-		values = ["namespace", "pod", "container", "service", "job", "event"]
+		values = ["namespace", "pod", "container", "service", "job", "event", "kind"]
 	}
 	forward_to = [loki.write.nas.receiver]
 }
@@ -333,20 +340,42 @@ loki.source.kubernetes "audit" {
 	forward_to = [loki.process.audit.receiver]
 }
 
-loki.source.journal "ssh" {
-	path       = "/var/log/journal"
-	max_age    = "1h"
-	matches    = "SYSLOG_IDENTIFIER=sshd"
-	labels     = {job = "node-auth", service = "sshd"}
-	forward_to = [loki.process.audit.receiver]
+// 저널 파일은 한 번만 순회한다. 커널이 지정한 프로세스 이름이 일치할 때만 전달한다.
+loki.relabel "node_auth" {
+	forward_to = []
+
+	rule {
+		source_labels = ["__journal__comm"]
+		regex         = "sshd(-session|-auth)?|sudo"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__journal__comm"]
+		regex         = "sshd(-session|-auth)?"
+		target_label  = "service"
+		replacement   = "sshd"
+	}
+
+	rule {
+		source_labels = ["__journal__comm"]
+		regex         = "sudo"
+		target_label  = "service"
+		replacement   = "sudo"
+	}
+
+	rule {
+		action = "labelkeep"
+		regex  = "job|service"
+	}
 }
 
-loki.source.journal "sudo" {
-	path       = "/var/log/journal"
-	max_age    = "1h"
-	matches    = "_COMM=sudo"
-	labels     = {job = "node-auth", service = "sudo"}
-	forward_to = [loki.process.audit.receiver]
+loki.source.journal "node_auth" {
+	path          = "/var/log/journal"
+	max_age       = "1h"
+	relabel_rules = loki.relabel.node_auth.rules
+	labels        = {job = "node-auth"}
+	forward_to    = [loki.process.audit.receiver]
 }
 
 loki.process "audit" {
@@ -397,7 +426,7 @@ loki.process "audit" {
 		template = `{{- $out := dict "kind" "audit" -}}
 {{- if eq .service "argocd" -}}
 {{- $svc := regexFind "^(session|application|applicationset|account|cluster|project|repository|repocreds|certificate|gpgkey)[.][A-Za-z]+Service$" (.grpcService | default "") -}}
-{{- $op := regexFind "^(Create|Delete|Update|UpdateSpec|Patch|Sync|Rollback|TerminateOperation|RunResourceAction|DeleteResource|PatchResource|UpdatePassword|CreateToken|DeleteToken|CreateRepository|UpdateRepository|DeleteRepository|CreateProject|UpdateProject|DeleteProject|RotateAuth)$" (.grpcMethod | default "") -}}
+{{- $op := regexFind "^(GetUserInfo|CanI|Create|Delete|Update|UpdateSpec|Patch|Sync|Rollback|TerminateOperation|RunResourceAction|DeleteResource|PatchResource|UpdatePassword|CreateToken|DeleteToken|CreateRepository|UpdateRepository|DeleteRepository|CreateProject|UpdateProject|DeleteProject|RotateAuth)$" (.grpcMethod | default "") -}}
 {{- $status := regexFind "^(OK|Unauthenticated|PermissionDenied|InvalidArgument|FailedPrecondition|Internal|Unknown|NotFound|Unavailable|AlreadyExists|Canceled|DeadlineExceeded|ResourceExhausted|Aborted)$" (.grpcCode | default "") -}}
 {{- if and $svc $op $status -}}
 {{- $_ := set $out "Action" $op -}}
@@ -432,8 +461,16 @@ loki.process "audit" {
 		drop_counter_reason = "not_audit"
 	}
 
+	stage.regex {
+		expression = `"kind":"(?P<record_kind>access|security|audit|general)"`
+	}
+
+	stage.labels {
+		values = {kind = "record_kind"}
+	}
+
 	stage.label_keep {
-		values = ["namespace", "pod", "container", "service", "job"]
+		values = ["namespace", "pod", "container", "service", "job", "kind"]
 	}
 	forward_to = [loki.write.nas.receiver]
 }
@@ -688,8 +725,16 @@ loki.process "infra" {
 		source = "record"
 	}
 
+	stage.regex {
+		expression = `"kind":"(?P<record_kind>access|security|audit|general)"`
+	}
+
+	stage.labels {
+		values = {kind = "record_kind"}
+	}
+
 	stage.label_keep {
-		values = ["namespace", "pod", "container", "service", "job"]
+		values = ["namespace", "pod", "container", "service", "job", "kind"]
 	}
 	forward_to = [loki.write.nas.receiver]
 }

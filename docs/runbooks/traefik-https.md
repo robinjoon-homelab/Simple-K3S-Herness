@@ -110,11 +110,11 @@ sum by (PathClass) (count_over_time({job="traefik"} | json | kind="security" [5m
 
 ## 수집기 감사 기록과 범위
 
-Grafana에서 Loki의 `{job=~"argocd|postgresql|node-auth|sms"} | json | kind="audit"`로 감사 기록을 찾는다. `TraceId`, `SpanId`, IP는 인덱스 라벨로 쓰지 않는다.
+Grafana에서 Loki의 `{job=~"argocd|postgresql|node-auth|sms"} | json | kind="audit"`로 감사 기록을 찾는다. `TraceId`, `SpanId`, IP는 인덱스 라벨로 쓰지 않는다. 인프라와 감사 기록에는 허용된 JSON 분류만 `kind=access|security|general|audit`로 붙인다. 기존 일반 앱 로그는 그대로 두며 실제 보관 기간은 Loki 설정에 따른다.
 
 - 일반 앱의 민감 정보 의심 줄은 원문 대신 `Action`과 `Result`만 남긴다. 문자열 분류 결과는 인증 시스템이 확정한 성공·실패와 다를 수 있다. SMS의 `event=sms_audit`는 허용된 작업, 결과, 호출자 유형, 상태 코드와 추적 ID만 재구성한다.
-- Argo CD는 서버의 완료된 gRPC 세션 생성·삭제와 허용된 관리 작업의 서비스, 작업, 상태, 결과만 남긴다. PostgreSQL은 기존 로그의 인증 실패와 접속·종료 문구만 분류한다. 앱과 DB의 사용자명, SQL, 명령은 감사 레코드에 넣지 않는다. 두 RoleBinding은 각각 `argocd`, `database-system` 안의 모든 Pod와 로그에 대한 get 권한을 부여하며 실제 수집은 서버와 공유 DB 컨테이너로 제한한다.
-- Alloy의 UID는 65534이며 보조 그룹 999로 이 노드의 `/var/log/journal`을 읽는다. 마운트는 하위 경로까지 읽기 전용이지만 프로세스는 이 그룹이 읽을 수 있는 저널 전체에 접근할 수 있다. 최초 조회는 최근 1시간부터 시작한다. `service=sshd`는 로그인, `service=sudo`는 인증 실패·거부와 세션 열림만 기록한다. 세션 열림은 명령 실행 결과가 아니다. 다른 노드로 이전하기 전에 저널 경로와 GID를 다시 확인한다.
+- Argo CD는 서버의 완료된 gRPC 세션 생성·삭제, 세션 조회와 권한 확인 및 허용된 관리 작업의 서비스, 작업, 상태, 결과만 남긴다. `GetUserInfo`와 `CanI`의 성공은 조회 RPC가 완료됐다는 뜻이다. 로그인이나 권한 부여 성공 여부는 알 수 없다. PostgreSQL은 기존 로그의 인증 실패와 접속·종료 문구만 분류한다. 앱과 DB의 사용자명, SQL, 명령은 감사 레코드에 넣지 않는다. 두 RoleBinding은 각각 `argocd`, `database-system` 안의 모든 Pod와 로그에 대한 get 권한을 부여하며 실제 수집은 서버와 공유 DB 컨테이너로 제한한다.
+- Alloy의 UID는 65534이며 보조 그룹 999로 이 노드의 `/var/log/journal`을 읽는다. 마운트는 하위 경로까지 읽기 전용이지만 프로세스는 이 그룹이 읽을 수 있는 저널 전체에 접근할 수 있다. 최초 조회는 최근 1시간부터 시작한다. `service=sshd`는 `sshd`, `sshd-session`, `sshd-auth` 프로세스 이름의 로그인 결과, `service=sudo`는 인증 실패·거부와 세션 열림만 기록한다. 세션 열림은 명령 실행 결과가 아니다. 다른 노드로 이전하기 전에 저널 경로와 GID를 다시 확인한다.
 - `sum by (datname, state) (cnpg_backends_total{job="cnpg"})`는 DB별 현재 연결 수다. 30초마다 기존 exporter에서 연결 수와 대기 수를 읽고 사용자·앱 원문 대신 행 구분용 해시를 쓴다. 연결·종료 누계는 제공되지 않으며 DB의 접속 원문 기록도 켜지 않는다.
 - 공통 프록시는 기존 이미지에서만 텍스트 접근 기록을 해석한다. 새 이미지에서는 JSON 접근 기록의 목적지, 크기, 지연, 추적 ID와 허용된 신호를 남긴다. 시작 후 5초 미만이고 현재 IP에 일치하는 앱이 하나면 `SourceAttribution=live_ip_candidate`로 표시한다. IP 재사용이나 NAT로 틀릴 수 있으므로 확정된 발신자가 아니다. 오래된 요청, 중복, 정보 부족은 `unknown`이다.
 - 수집 설정 변경 시 `ALLOY`에 바이너리 절대 경로를 지정하고 `python3 -m tests.verify_audit`로 합성 이벤트의 민감값 제거, 중복 제외, 과거 IP 귀속 제외를 확인한다.

@@ -139,6 +139,10 @@ loki.source.file "test" {
     proc.terminate()
     output = proc.communicate(timeout=8)[0]
     assert "FAKE" not in output
+    labels = [json.loads(m) for m in re.findall(r' labels=(".*?") entry=', output)]
+    assert sum('kind="security"' in x for x in labels) == 5
+    assert sum('kind="access"' in x for x in labels) == 6
+    assert all("TraceId" not in x and "ClientHost" not in x for x in labels)
     entries = [json.loads(json.loads(m)) for m in re.findall(r' entry=(".*?") entry_timestamp=', output)]
     access = [e for e in entries if e["kind"] == "access"]
     events = [e for e in entries if e["kind"] == "security"]

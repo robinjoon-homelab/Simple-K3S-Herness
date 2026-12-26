@@ -33,7 +33,7 @@ class MonitoringTest(unittest.TestCase):
                      "X-Private: dummy", "headers={}", "password=dummy"):
             self.assertRegex(line, pattern)
         self.assertNotRegex("GET /health 200", pattern)
-        self.assertIn('values = ["namespace", "pod", "container", "service", "job"]', CONFIG)
+        self.assertIn('values = ["namespace", "pod", "container", "service", "job", "kind"]', CONFIG)
 
     @unittest.skipUnless(shutil.which("helm"), "helm CLI is required")
     def test_log_access_is_namespaced(self):
@@ -76,7 +76,7 @@ class MonitoringTest(unittest.TestCase):
         self.assertIn('central-egress;egress-proxy;gateway;connect;ReplicaSet|'
                       'kube-system;traefik;traefik;metrics;ReplicaSet', infra)
         self.assertIn("forward_to = [loki.process.infra.receiver]", infra)
-        self.assertIn('values = ["namespace", "pod", "container", "service", "job"]', infra)
+        self.assertIn('values = ["namespace", "pod", "container", "service", "job", "kind"]', infra)
         self.assertRegex(infra, r'peer\s*=\s*"ClientAddr"')
         self.assertNotRegex(infra, r'peer\s*=\s*"ClientHost"')
         self.assertIn('source = "record"', infra)
@@ -94,7 +94,9 @@ class MonitoringTest(unittest.TestCase):
         journal, = [m for m in spec["containers"][0]["volumeMounts"] if m["name"] == "journal"]
         self.assertTrue(journal["readOnly"])
         self.assertEqual(journal["recursiveReadOnly"], "Enabled")
-        self.assertIn('"SYSLOG_IDENTIFIER=sshd"', CONFIG)
-        self.assertIn('"_COMM=sudo"', CONFIG)
+        self.assertIn('"__journal__comm"', CONFIG)
+        self.assertIn('"sshd(-session|-auth)?|sudo"', CONFIG)
+        self.assertIn("loki.relabel.node_auth.rules", CONFIG)
+        self.assertIn("record_kind>access|security|audit|general", CONFIG)
         self.assertIn('"up|cnpg_backends_(waiting_)?total"', CONFIG)
         self.assertIn('"__name__|job|instance|datname|state|series|namespace|pod|container|service"', CONFIG)
