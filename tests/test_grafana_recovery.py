@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 GRAFANA = Path(__file__).resolve().parents[1] / "monitoring" / "grafana"
-DASHBOARDS = {f"homelab-{name}" for name in ("apps", "audit", "infra", "k3s", "requests", "trace")}
+DASHBOARDS = {f"homelab-{name}" for name in ("apps", "requests", "trace")}
 
 
 class MonitoringTest(unittest.TestCase):
@@ -31,12 +31,54 @@ class MonitoringTest(unittest.TestCase):
                                 r"/(?:Users|home|private|tmp)/", r"(?i)bearer\s+"):
                     if re.search(pattern, raw):
                         self.fail(f"공개 전 확인 필요: {path.name}")
+                self.assertNotRegex(raw, r"homelab-(?:audit|infra|k3s)\b")
+                self.assertNotRegex(raw, r"(?i)\b[a-f0-9]{32}\b")
                 self.assertTrue(set(re.findall(r"/d/([\w-]+)/", raw)) <= DASHBOARDS)
                 if path.stem in DASHBOARDS:
                     self.assertEqual(data["uid"], path.stem)
                     self.assertTrue(data["panels"])
                     for variable in data.get("templating", {}).get("list", []):
-                        self.assertIn(variable["current"]["value"], (".*", "", ["$__all"]))
+                        if variable["name"] == "entry":
+                            self.assertEqual(variable["current"]["value"], "web|websecure")
+                        else:
+                            self.assertIn(variable["current"]["value"], (".*", "", ["$__all"]))
+
+    def test_integrated_panels(self):
+        def walk(panels):
+            for panel in panels:
+                yield panel
+                if panel["type"] == "row":
+                    self.assertTrue(panel["collapsed"])
+                    self.assertTrue(panel["panels"])
+                    yield from walk(panel["panels"])
+
+        for name, rows, links in (("apps", 5, 1), ("requests", 4, 5), ("trace", 0, 0)):
+            dashboard = json.loads((GRAFANA / f"homelab-{name}.json").read_text())
+            panels = list(walk(dashboard["panels"]))
+            self.assertEqual(sum(p["type"] == "row" for p in panels), rows)
+            self.assertEqual(len({p["id"] for p in panels}), len(panels))
+            fields = set()
+            trace_links = []
+            for panel in panels:
+                for transform in panel.get("transformations", []):
+                    if transform["id"] == "filterFieldsByName":
+                        fields.update(transform["options"]["include"]["names"])
+                for override in panel.get("fieldConfig", {}).get("overrides", []):
+                    for prop in override["properties"]:
+                        if prop["id"] == "links":
+                            trace_links.extend((override["matcher"]["options"], link["url"])
+                                               for link in prop["value"])
+            prefix = "/d/homelab-trace/trace?var-trace="
+            suffix = "&from=${__from}&to=${__to}"
+            expected = [("TraceId", prefix + "${__value.raw}" + suffix)] * links
+            if name == "requests":
+                expected.append(("Reason", prefix + '${__data.fields["TraceId"]}' + suffix))
+                self.assertTrue({"Path", "MatchIn", "Outcome", "RequestPath"} <= fields)
+                self.assertTrue(any(".RequestPath" in t.get("expr", "")
+                                    for p in panels for t in p.get("targets", [])))
+            if name == "trace":
+                self.assertTrue({"RequestPath", "PathSegment", "ResponseBody"} <= fields)
+            self.assertCountEqual(trace_links, expected)
 
     def test_alerts(self):
         groups = json.loads((GRAFANA / "alert-groups.json").read_text())
@@ -52,6 +94,7 @@ class MonitoringTest(unittest.TestCase):
             for query in rule["data"]:
                 self.assertEqual(query["datasourceUid"], query["model"]["datasource"]["uid"])
         template = json.loads((GRAFANA / "message-template.json").read_text())["template"]
-        self.assertEqual(template.count("__GRAFANA_ORIGIN__/d/"), 3)
+        self.assertCountEqual(re.findall(r"__GRAFANA_ORIGIN__/d/([\w-]+)/", template),
+                              ["homelab-requests", "homelab-apps", "homelab-apps"])
         self.assertEqual(template.count("<!here>"), 1)
         self.assertRegex(template, r'\.Status "firing".*\.CommonLabels "notify"\) "quiet".*{{ else }}.*<!here>')

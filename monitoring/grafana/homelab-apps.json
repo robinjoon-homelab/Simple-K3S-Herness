@@ -15,18 +15,9 @@
       "includeVars": false,
       "keepTime": true,
       "targetBlank": false,
-      "title": "감사 기록",
+      "title": "ID로 추적",
       "type": "link",
-      "url": "/d/homelab-audit/098393e"
-    },
-    {
-      "icon": "dashboard",
-      "includeVars": false,
-      "keepTime": true,
-      "targetBlank": false,
-      "title": "인프라 트래픽과 로그",
-      "type": "link",
-      "url": "/d/homelab-infra/0f33771"
+      "url": "/d/homelab-trace/trace"
     }
   ],
   "panels": [
@@ -44,8 +35,8 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
+        "h": 7,
+        "w": 6,
         "x": 0,
         "y": 0
       },
@@ -88,9 +79,9 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
+        "h": 7,
+        "w": 6,
+        "x": 6,
         "y": 0
       },
       "id": 2,
@@ -132,10 +123,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 8
+        "h": 7,
+        "w": 6,
+        "x": 12,
+        "y": 0
       },
       "id": 3,
       "options": {
@@ -176,10 +167,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 8
+        "h": 7,
+        "w": 6,
+        "x": 18,
+        "y": 0
       },
       "id": 4,
       "options": {
@@ -212,7 +203,7 @@
           "refId": "B"
         }
       ],
-      "title": "수집 성공 여부 · 공통 수집기와 선택 앱",
+      "title": "수집 상태 · 공통 및 선택 앱",
       "type": "timeseries"
     },
     {
@@ -228,10 +219,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
+        "h": 7,
+        "w": 6,
         "x": 0,
-        "y": 16
+        "y": 7
       },
       "id": 5,
       "options": {
@@ -280,10 +271,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 16
+        "h": 7,
+        "w": 6,
+        "x": 6,
+        "y": 7
       },
       "id": 6,
       "options": {
@@ -332,10 +323,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 24
+        "h": 7,
+        "w": 6,
+        "x": 12,
+        "y": 7
       },
       "id": 7,
       "options": {
@@ -359,7 +350,7 @@
           "refId": "A"
         }
       ],
-      "title": "최근 15분간 컨테이너 재시작",
+      "title": "재시작 · 최근 15분",
       "type": "timeseries"
     },
     {
@@ -375,10 +366,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 24
+        "h": 7,
+        "w": 6,
+        "x": 18,
+        "y": 7
       },
       "id": 8,
       "options": {
@@ -418,10 +409,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
+        "h": 7,
+        "w": 8,
         "x": 0,
-        "y": 32
+        "y": 14
       },
       "id": 9,
       "options": {
@@ -461,10 +452,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 32
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 14
       },
       "id": 10,
       "options": {
@@ -504,10 +495,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 40
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 14
       },
       "id": 11,
       "options": {
@@ -536,143 +527,14 @@
     },
     {
       "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-vm"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "unit": "bytes"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 40
-      },
-      "id": 12,
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "homelab-vm"
-          },
-          "expr": "sum by(namespace)(jvm_memory_used_bytes{namespace=~\"${app:regex}\",area=\"heap\"})",
-          "legendFormat": "{{namespace}}",
-          "refId": "A"
-        }
-      ],
-      "title": "JVM 힙 사용량",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-vm"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 48
-      },
-      "id": 13,
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "homelab-vm"
-          },
-          "expr": "sum by(namespace)(rate(jvm_gc_pause_seconds_sum{namespace=~\"${app:regex}\"}[5m]))",
-          "legendFormat": "{{namespace}}",
-          "refId": "A"
-        }
-      ],
-      "title": "JVM GC 소요 시간",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "homelab-vm"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 48
-      },
-      "id": 14,
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "homelab-vm"
-          },
-          "expr": "sum by(namespace)(hikaricp_connections_active{namespace=~\"${app:regex}\"})",
-          "legendFormat": "{{namespace}}",
-          "refId": "A"
-        }
-      ],
-      "title": "DB 풀 · 사용 중인 연결",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
         "type": "loki",
         "uid": "homelab-loki"
       },
       "gridPos": {
-        "h": 13,
+        "h": 10,
         "w": 24,
         "x": 0,
-        "y": 56
+        "y": 21
       },
       "id": 15,
       "options": {
@@ -692,8 +554,1765 @@
           "refId": "A"
         }
       ],
-      "title": "앱 로그 · 같은 시간대",
+      "title": "앱 로그",
       "type": "logs"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 31
+      },
+      "id": 101,
+      "panels": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "기록된 이벤트 수입니다. 수집이 없으면 자료 없음으로 표시합니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 70,
+                "lineWidth": 0,
+                "showPoints": "never"
+              },
+              "decimals": 0,
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 0,
+            "y": 32
+          },
+          "id": 41,
+          "options": {
+            "legend": {
+              "calcs": [
+                "sum"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum by (result) (count_over_time({cluster=\"k3s\",job=~\"sms|argocd|postgresql|node-auth\"} |= `\"kind\":\"audit\"` | json action=\"Action\",result=\"Result\" | __error__=\"\" | result=~`${result:raw}` | action=~`${action:raw}` | keep result [$__auto]))",
+              "legendFormat": "{{result}}",
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "인증·관리 작업 결과",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "거절과 실패가 확인된 이벤트만 집계합니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 70,
+                "lineWidth": 0,
+                "showPoints": "never"
+              },
+              "decimals": 0,
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 12,
+            "y": 32
+          },
+          "id": 42,
+          "options": {
+            "legend": {
+              "calcs": [
+                "sum"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum by (job) (count_over_time({cluster=\"k3s\",job=~\"sms|argocd|postgresql|node-auth\"} |= `\"kind\":\"audit\"` | json action=\"Action\",result=\"Result\" | __error__=\"\" | result=~`${result:raw}` | action=~`${action:raw}` | result=~\"denied|failure\" | keep job [$__auto]))",
+              "legendFormat": "{{job}}",
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "거절·실패가 발생한 서비스",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "발생 시각과 결과를 기록합니다. 사용자명, 비밀 이름, 값은 보관하지 않습니다. ID가 있는 행에서만 추적 화면으로 이동할 수 있습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "left",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": true,
+                "inspect": false
+              },
+              "noValue": "·"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "시각"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 160
+                  },
+                  {
+                    "id": "unit",
+                    "value": "time:MM-DD HH:mm:ss"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Action"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "작업"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Caller"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "접근 유형"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 165
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Result"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "결과"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 126
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Status"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "상태"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 114
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "TraceId"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "추적 ID ↗"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 310
+                  },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "targetBlank": false,
+                        "title": "전체 호출 흐름",
+                        "url": "/d/homelab-trace/trace?var-trace=${__value.raw}&from=${__from}&to=${__to}"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "auto"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 9,
+            "w": 24,
+            "x": 0,
+            "y": 39
+          },
+          "id": 43,
+          "options": {
+            "cellHeight": "sm",
+            "enablePagination": true,
+            "footer": {
+              "show": false
+            },
+            "showHeader": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "direction": "backward",
+              "editorMode": "code",
+              "expr": "{cluster=\"k3s\",job=\"sms\",event=\"sms_audit\"} |= `\"kind\":\"audit\"` | json action=\"Action\",result=\"Result\" | __error__=\"\" | result=~`${result:raw}` | action=~`${action:raw}`",
+              "maxLines": 200,
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "SMS · 인증과 비밀 관리",
+          "transformations": [
+            {
+              "id": "extractFields",
+              "options": {
+                "format": "json",
+                "keepTime": true,
+                "replace": true,
+                "source": "Line"
+              }
+            },
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "Time",
+                    "Action",
+                    "Caller",
+                    "Result",
+                    "Status",
+                    "TraceId"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {},
+                "indexByName": {
+                  "Action": 1,
+                  "Caller": 2,
+                  "Result": 3,
+                  "Status": 4,
+                  "Time": 0,
+                  "TraceId": 5
+                },
+                "renameByName": {}
+              }
+            }
+          ],
+          "type": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "Argo CD가 기록한 관리 작업입니다. 전체 Kubernetes API 감사 기록은 아닙니다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "left",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": true,
+                "inspect": false
+              },
+              "noValue": "·"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "시각"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 160
+                  },
+                  {
+                    "id": "unit",
+                    "value": "time:MM-DD HH:mm:ss"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Service"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "대상"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Action"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "작업"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Result"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "결과"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 126
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Status"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "상태"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 114
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 9,
+            "w": 12,
+            "x": 0,
+            "y": 48
+          },
+          "id": 44,
+          "options": {
+            "cellHeight": "sm",
+            "enablePagination": true,
+            "footer": {
+              "show": false
+            },
+            "showHeader": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "direction": "backward",
+              "editorMode": "code",
+              "expr": "{cluster=\"k3s\",job=\"argocd\"} |= `\"kind\":\"audit\"` | json action=\"Action\",result=\"Result\" | __error__=\"\" | result=~`${result:raw}` | action=~`${action:raw}`",
+              "maxLines": 200,
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "Argo CD · 인증과 배포 관리",
+          "transformations": [
+            {
+              "id": "extractFields",
+              "options": {
+                "format": "json",
+                "keepTime": true,
+                "replace": true,
+                "source": "Line"
+              }
+            },
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "Time",
+                    "Service",
+                    "Action",
+                    "Result",
+                    "Status"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {},
+                "indexByName": {
+                  "Action": 2,
+                  "Result": 3,
+                  "Service": 1,
+                  "Status": 4,
+                  "Time": 0
+                },
+                "renameByName": {}
+              }
+            }
+          ],
+          "type": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "로그인과 권한 사용 결과를 기록합니다. 계정과 명령행은 저장하지 않습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "left",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": true,
+                "inspect": false
+              },
+              "noValue": "·"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "시각"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 160
+                  },
+                  {
+                    "id": "unit",
+                    "value": "time:MM-DD HH:mm:ss"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Action"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "작업"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Result"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "결과"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 126
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 9,
+            "w": 12,
+            "x": 12,
+            "y": 48
+          },
+          "id": 45,
+          "options": {
+            "cellHeight": "sm",
+            "enablePagination": true,
+            "footer": {
+              "show": false
+            },
+            "showHeader": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "direction": "backward",
+              "editorMode": "code",
+              "expr": "{cluster=\"k3s\",job=\"node-auth\"} |= `\"kind\":\"audit\"` | json action=\"Action\",result=\"Result\" | __error__=\"\" | result=~`${result:raw}` | action=~`${action:raw}`",
+              "maxLines": 200,
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "노드 · SSH 로그인과 sudo",
+          "transformations": [
+            {
+              "id": "extractFields",
+              "options": {
+                "format": "json",
+                "keepTime": true,
+                "replace": true,
+                "source": "Line"
+              }
+            },
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "Time",
+                    "Action",
+                    "Result"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {},
+                "indexByName": {
+                  "Action": 1,
+                  "Result": 2,
+                  "Time": 0
+                },
+                "renameByName": {}
+              }
+            }
+          ],
+          "type": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "원본에서 식별값과 입력을 제외한 요약입니다. 문자 분류만으로 인증 결과를 단정할 수 없습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "left",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": true,
+                "inspect": false
+              },
+              "noValue": "·"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "시각"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 160
+                  },
+                  {
+                    "id": "unit",
+                    "value": "time:MM-DD HH:mm:ss"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "App"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "앱"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Action"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "작업"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Result"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "결과"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 126
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 24,
+            "x": 0,
+            "y": 57
+          },
+          "id": 49,
+          "options": {
+            "cellHeight": "sm",
+            "enablePagination": true,
+            "footer": {
+              "show": false
+            },
+            "showHeader": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "direction": "backward",
+              "editorMode": "code",
+              "expr": "{cluster=\"k3s\",job=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\",event!=\"sms_audit\"} |= `\"kind\":\"audit\"` | json action=\"Action\",result=\"Result\" | __error__=\"\" | result=~`${result:raw}` | action=~`${action:raw}` | line_format `{\"App\":\"{{.job}}\",\"Action\":\"{{.action}}\",\"Result\":\"{{.result}}\"}`",
+              "maxLines": 200,
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "앱별 민감 로그 요약",
+          "transformations": [
+            {
+              "id": "extractFields",
+              "options": {
+                "format": "json",
+                "keepTime": true,
+                "replace": true,
+                "source": "Line"
+              }
+            },
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "Time",
+                    "App",
+                    "Action",
+                    "Result"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {},
+                "indexByName": {
+                  "Action": 2,
+                  "App": 1,
+                  "Result": 3,
+                  "Time": 0
+                },
+                "renameByName": {}
+              }
+            }
+          ],
+          "type": "table"
+        }
+      ],
+      "title": "인증과 관리 기록 · SMS, Argo CD, SSH, sudo",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      },
+      "id": 102,
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "description": "30초 단위 연결 수입니다. 개별 연결 시도 횟수와는 다릅니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 14,
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "decimals": 0,
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 33
+          },
+          "id": 46,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "sum by (datname,state) (cnpg_backends_total{job=\"cnpg\"})",
+              "instant": false,
+              "legendFormat": "{{datname}} · {{state}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "PostgreSQL · 데이터베이스별 연결",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "description": "30초 단위 현재 대기 수입니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 14,
+                "lineWidth": 2,
+                "showPoints": "never"
+              },
+              "decimals": 0,
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 33
+          },
+          "id": 47,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "sum by (datname) (cnpg_backends_waiting_total{job=\"cnpg\"})",
+              "instant": false,
+              "legendFormat": "{{datname}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "PostgreSQL · 대기 중인 연결",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "기존 DB 로그에서 분류한 이벤트입니다. 모든 접속과 SQL 문장을 저장하지 않습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "left",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": true,
+                "inspect": false
+              },
+              "noValue": "·"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "시각"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 160
+                  },
+                  {
+                    "id": "unit",
+                    "value": "time:MM-DD HH:mm:ss"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Action"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "작업"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Result"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "결과"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 126
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 24,
+            "x": 0,
+            "y": 41
+          },
+          "id": 48,
+          "options": {
+            "cellHeight": "sm",
+            "enablePagination": true,
+            "footer": {
+              "show": false
+            },
+            "showHeader": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "direction": "backward",
+              "editorMode": "code",
+              "expr": "{cluster=\"k3s\",job=\"postgresql\"} |= `\"kind\":\"audit\"` | json action=\"Action\",result=\"Result\" | __error__=\"\" | result=~`${result:raw}` | action=~`${action:raw}`",
+              "maxLines": 200,
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "PostgreSQL · 인증과 접속 이벤트",
+          "transformations": [
+            {
+              "id": "extractFields",
+              "options": {
+                "format": "json",
+                "keepTime": true,
+                "replace": true,
+                "source": "Line"
+              }
+            },
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "Time",
+                    "Action",
+                    "Result"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {},
+                "indexByName": {
+                  "Action": 1,
+                  "Result": 2,
+                  "Time": 0
+                },
+                "renameByName": {}
+              }
+            }
+          ],
+          "type": "table"
+        }
+      ],
+      "title": "PostgreSQL · 연결, 대기, 인증 기록",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 33
+      },
+      "id": 103,
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 0,
+            "y": 34
+          },
+          "id": 12,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "sum by(namespace)(jvm_memory_used_bytes{namespace=~\"${app:regex}\",area=\"heap\"})",
+              "legendFormat": "{{namespace}}",
+              "refId": "A"
+            }
+          ],
+          "title": "JVM 힙 사용량",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 8,
+            "y": 34
+          },
+          "id": 13,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "sum by(namespace)(rate(jvm_gc_pause_seconds_sum{namespace=~\"${app:regex}\"}[5m]))",
+              "legendFormat": "{{namespace}}",
+              "refId": "A"
+            }
+          ],
+          "title": "JVM GC 소요 시간",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 16,
+            "y": 34
+          },
+          "id": 14,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "sum by(namespace)(hikaricp_connections_active{namespace=~\"${app:regex}\"})",
+              "legendFormat": "{{namespace}}",
+              "refId": "A"
+            }
+          ],
+          "title": "DB 풀 · 사용 중인 연결",
+          "type": "timeseries"
+        }
+      ],
+      "title": "JVM과 DB 연결 풀 · 선택 앱",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 34
+      },
+      "id": 104,
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "description": "Traefik에서 현재 열린 연결입니다. HTTP 처리 전의 연결도 영향을 줄 수 있습니다. 개별 연결을 기록하지는 않습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never",
+                "spanNulls": false
+              },
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 35
+          },
+          "id": 30,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "sum by (entrypoint, protocol) (traefik_open_connections{cluster=\"k3s\"})",
+              "instant": false,
+              "legendFormat": "{{entrypoint}} · {{protocol}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "진입점별 열린 연결",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "description": "공통 프록시를 거치지 않은 트래픽도 포함합니다. 내부 통신과 응답이 섞여 있어 이 값만으로 우회 여부를 판별할 수 없습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never",
+                "spanNulls": false
+              },
+              "min": 0,
+              "unit": "Bps"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 35
+          },
+          "id": 31,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (namespace, pod) (rate(container_network_transmit_bytes_total{cluster=\"k3s\",namespace!=\"\",pod!=\"\",interface!=\"lo\"}[5m])))",
+              "instant": false,
+              "legendFormat": "{{namespace}} · {{pod}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Pod 전송량 상위 10개",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "description": "지난 5분간 Pod가 받은 데이터의 초당 평균입니다. HTTP 요청 필터는 적용되지 않습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never",
+                "spanNulls": false
+              },
+              "min": 0,
+              "unit": "Bps"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 43
+          },
+          "id": 32,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (namespace, pod) (rate(container_network_receive_bytes_total{cluster=\"k3s\",namespace!=\"\",pod!=\"\",interface!=\"lo\"}[5m])))",
+              "instant": false,
+              "legendFormat": "{{namespace}} · {{pod}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Pod 수신량 상위 10개",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "description": "최근 5분간 송수신 과정에서 버린 패킷 수입니다. 네트워크 정책 차단 건수를 뜻하지 않습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 2,
+                "showPoints": "never",
+                "spanNulls": false
+              },
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 43
+          },
+          "id": 33,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (namespace, pod) (increase({__name__=~\"container_network_(receive|transmit)_packets_dropped_total\",cluster=\"k3s\",pod!=\"\",namespace!=\"\",interface!=\"lo\"}[5m])))",
+              "instant": false,
+              "legendFormat": "{{namespace}} · {{pod}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Pod별 패킷 손실",
+          "type": "timeseries"
+        }
+      ],
+      "title": "네트워크 · 열린 연결, Pod 송수신량, 패킷 손실",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "id": 105,
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "unit": "cores"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 0,
+            "y": 36
+          },
+          "id": 65,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "sum by(namespace)(rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\",namespace=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\"}[5m]))",
+              "legendFormat": "{{namespace}}",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "sum by(namespace)(kube_pod_container_resource_requests{resource=\"cpu\",namespace=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\"})",
+              "legendFormat": "{{namespace}} 요청량",
+              "refId": "B"
+            }
+          ],
+          "title": "컨테이너 CPU 사용량",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 12,
+            "y": 36
+          },
+          "id": 66,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "sum by(namespace)(container_memory_working_set_bytes{container!=\"\",container!=\"POD\",namespace=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\"})",
+              "legendFormat": "{{namespace}}",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "sum by(namespace)(kube_pod_container_resource_requests{resource=\"memory\",namespace=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\"})",
+              "legendFormat": "{{namespace}} 요청량",
+              "refId": "B"
+            }
+          ],
+          "title": "컨테이너 메모리 사용량",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "unit": "reqps"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 0,
+            "y": 43
+          },
+          "id": 69,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "sum by(service)(rate(traefik_service_requests_total[5m]))",
+              "legendFormat": "{{service}}",
+              "refId": "A"
+            }
+          ],
+          "title": "HTTP 초당 요청 수",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "unit": "percent"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 12,
+            "y": 43
+          },
+          "id": 70,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "100*(sum by(service)(rate(traefik_service_requests_total{code=~\"5..\"}[5m])) or 0*sum by(service)(rate(traefik_service_requests_total[5m])))/clamp_min(sum by(service)(rate(traefik_service_requests_total[5m])),0.000001)",
+              "legendFormat": "{{service}}",
+              "refId": "A"
+            }
+          ],
+          "title": "HTTP 5xx 응답 비율",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 0,
+            "y": 50
+          },
+          "id": 71,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "histogram_quantile(0.95,sum by(service,le)(rate(traefik_service_request_duration_seconds_bucket[5m])))",
+              "legendFormat": "{{service}}",
+              "refId": "A"
+            }
+          ],
+          "title": "HTTP 응답 시간 · p95",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "homelab-vm"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 12,
+            "y": 50
+          },
+          "id": 64,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "min by(job)(up)",
+              "legendFormat": "{{job}}",
+              "refId": "A"
+            }
+          ],
+          "title": "수집 성공 여부",
+          "type": "timeseries"
+        }
+      ],
+      "title": "클러스터 전체 · 시스템 포함, 앱 필터 제외",
+      "type": "row"
     }
   ],
   "refresh": "30s",
@@ -735,6 +2354,34 @@
         "regex": "",
         "sort": 1,
         "type": "query"
+      },
+      {
+        "current": {
+          "text": ".*",
+          "value": ".*"
+        },
+        "description": "success, failure, denied 등 결과값을 입력하세요.",
+        "hide": 0,
+        "label": "감사 결과",
+        "name": "result",
+        "options": [],
+        "query": ".*",
+        "skipUrlSync": false,
+        "type": "textbox"
+      },
+      {
+        "current": {
+          "text": ".*",
+          "value": ".*"
+        },
+        "description": "login, sudo, secret_read 등 작업명을 입력하세요.",
+        "hide": 0,
+        "label": "감사 작업",
+        "name": "action",
+        "options": [],
+        "query": ".*",
+        "skipUrlSync": false,
+        "type": "textbox"
       }
     ]
   },
@@ -743,6 +2390,6 @@
     "to": "now"
   },
   "timezone": "browser",
-  "title": "홈랩 · 앱별 운영 현황",
+  "title": "홈랩 · 운영 현황",
   "uid": "homelab-apps"
 }

@@ -8,25 +8,16 @@
       "targetBlank": false,
       "title": "요청과 보안",
       "type": "link",
-      "url": "/d/homelab-requests/requests"
+      "url": "/d/homelab-requests/ba64d6f"
     },
     {
       "icon": "dashboard",
       "includeVars": false,
       "keepTime": true,
       "targetBlank": false,
-      "title": "인프라 현황",
+      "title": "운영 현황",
       "type": "link",
-      "url": "/d/homelab-infra/0f33771"
-    },
-    {
-      "icon": "dashboard",
-      "includeVars": false,
-      "keepTime": true,
-      "targetBlank": false,
-      "title": "앱별 운영 현황",
-      "type": "link",
-      "url": "/d/homelab-apps/a5dc570"
+      "url": "/d/homelab-apps/home"
     }
   ],
   "panels": [
@@ -885,7 +876,7 @@
         "type": "loki",
         "uid": "homelab-loki"
       },
-      "description": "텍스트, JSON, XML, 폼 본문은 첫 4 KiB까지만 분류합니다. none은 검사한 범위에서 일치가 없다는 뜻입니다.",
+      "description": "기존 기록에는 경로 분류 형태만 남아 있습니다. 새 기록은 쿼리를 제외한 실제 경로를 보여 줍니다. 비밀값 제외 여부와 4 KiB 한도 초과 여부는 별도 열에 표시합니다.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -907,7 +898,150 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "경로 형태"
+                "value": "경로 분류 형태"
+              },
+              {
+                "id": "custom.width",
+                "value": 204
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestPath"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "실제 경로"
+              },
+              {
+                "id": "custom.width",
+                "value": 330
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto",
+                  "wrapText": true
+                }
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PathRedacted"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "비밀 제외"
+              },
+              {
+                "id": "custom.width",
+                "value": 92
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PathTruncated"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "길이 초과"
+              },
+              {
+                "id": "custom.width",
+                "value": 92
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PathRule"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "탐지 근거"
+              },
+              {
+                "id": "custom.width",
+                "value": 154
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PathSegment"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "일치 구간"
+              },
+              {
+                "id": "custom.width",
+                "value": 94
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RedirectClass"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "이동 분류"
+              },
+              {
+                "id": "custom.width",
+                "value": 139
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ContentClass"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "응답 형식"
+              },
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PathClass"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "경로 분류"
+              },
+              {
+                "id": "custom.width",
+                "value": 100
               }
             ]
           },
@@ -923,7 +1057,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 130
+                "value": 110
               }
             ]
           },
@@ -939,39 +1073,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 140
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "RequestBody"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "요청 본문"
-              },
-              {
-                "id": "custom.width",
-                "value": 135
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "RequestTruncated"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "요청 잘림"
-              },
-              {
-                "id": "custom.width",
-                "value": 100
+                "value": 134
               }
             ]
           },
@@ -987,7 +1089,23 @@
               },
               {
                 "id": "custom.width",
-                "value": 145
+                "value": 147
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestBody"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "요청 본문"
+              },
+              {
+                "id": "custom.width",
+                "value": 116
               }
             ]
           },
@@ -1003,7 +1121,39 @@
               },
               {
                 "id": "custom.width",
-                "value": 135
+                "value": 116
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "TargetTruncated"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "주소 잘림"
+              },
+              {
+                "id": "custom.width",
+                "value": 94
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestTruncated"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "요청 잘림"
+              },
+              {
+                "id": "custom.width",
+                "value": 94
               }
             ]
           },
@@ -1019,7 +1169,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 100
+                "value": 94
               }
             ]
           }
@@ -1054,7 +1204,7 @@
           "refId": "A"
         }
       ],
-      "title": "보안 분류와 검사 범위",
+      "title": "탐지 근거 · 경로에서 일치한 구간과 응답 분류",
       "transformations": [
         {
           "id": "extractFields",
@@ -1070,14 +1220,23 @@
           "options": {
             "include": {
               "names": [
-                "PathShape",
+                "RequestPath",
+                "PathRule",
+                "PathSegment",
+                "RedirectClass",
+                "ContentClass",
+                "PathClass",
                 "QueryClass",
                 "RequestHeaders",
-                "RequestBody",
-                "RequestTruncated",
                 "ResponseHeaders",
+                "RequestBody",
                 "ResponseBody",
-                "ResponseTruncated"
+                "TargetTruncated",
+                "RequestTruncated",
+                "ResponseTruncated",
+                "PathTruncated",
+                "PathRedacted",
+                "PathShape"
               ]
             }
           }
@@ -1087,14 +1246,23 @@
           "options": {
             "excludeByName": {},
             "indexByName": {
-              "PathShape": 0,
-              "QueryClass": 1,
-              "RequestBody": 3,
-              "RequestHeaders": 2,
-              "RequestTruncated": 4,
-              "ResponseBody": 6,
-              "ResponseHeaders": 5,
-              "ResponseTruncated": 7
+              "ContentClass": 4,
+              "PathClass": 5,
+              "PathRedacted": 15,
+              "PathRule": 1,
+              "PathSegment": 2,
+              "PathShape": 16,
+              "PathTruncated": 14,
+              "QueryClass": 6,
+              "RedirectClass": 3,
+              "RequestBody": 9,
+              "RequestHeaders": 7,
+              "RequestPath": 0,
+              "RequestTruncated": 12,
+              "ResponseBody": 10,
+              "ResponseHeaders": 8,
+              "ResponseTruncated": 13,
+              "TargetTruncated": 11
             },
             "renameByName": {}
           }

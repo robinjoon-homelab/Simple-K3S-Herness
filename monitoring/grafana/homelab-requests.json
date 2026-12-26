@@ -6,7 +6,16 @@
       "includeVars": false,
       "keepTime": true,
       "targetBlank": false,
-      "title": "ID로 조회",
+      "title": "운영 현황",
+      "type": "link",
+      "url": "/d/homelab-apps/home"
+    },
+    {
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "title": "ID로 추적",
       "type": "link",
       "url": "/d/homelab-trace/trace"
     },
@@ -15,27 +24,18 @@
       "includeVars": false,
       "keepTime": true,
       "targetBlank": false,
-      "title": "감사 기록",
+      "title": "거부·제한",
       "type": "link",
-      "url": "/d/homelab-audit/audit"
+      "url": "/d/homelab-requests/ba64d6f?var-code=401%7C403%7C429&var-entry=web%7Cwebsecure"
     },
     {
       "icon": "dashboard",
       "includeVars": false,
       "keepTime": true,
       "targetBlank": false,
-      "title": "인프라 현황",
+      "title": "필터 초기화",
       "type": "link",
-      "url": "/d/homelab-infra/0f33771"
-    },
-    {
-      "icon": "dashboard",
-      "includeVars": false,
-      "keepTime": true,
-      "targetBlank": false,
-      "title": "앱별 운영 현황",
-      "type": "link",
-      "url": "/d/homelab-apps/a5dc570"
+      "url": "/d/homelab-requests/ba64d6f?var-code=.*&var-entry=web%7Cwebsecure&var-ip=.*&var-app=.*&var-host=.*&var-method=.*&var-signal=.*"
     }
   ],
   "panels": [
@@ -44,7 +44,7 @@
         "type": "loki",
         "uid": "homelab-loki"
       },
-      "description": "HTTP와 HTTPS 진입점의 완료 요청입니다.",
+      "description": "선택한 진입점에서 처리된 요청입니다. 기본값은 HTTP와 HTTPS입니다.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -83,13 +83,13 @@
           },
           "direction": "backward",
           "editorMode": "code",
-          "expr": "sum(count_over_time({job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",peer=\"ClientHost\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | json tier=\"EntryPointName\" | tier=~\"web|websecure\" | keep job [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",peer=\"ClientHost\",entry=\"EntryPointName\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | keep job [$__range])) or vector(0)",
           "maxLines": 200,
           "queryType": "instant",
           "refId": "A"
         }
       ],
-      "title": "웹 요청",
+      "title": "수신 요청",
       "type": "stat"
     },
     {
@@ -136,7 +136,7 @@
           },
           "direction": "backward",
           "editorMode": "code",
-          "expr": "sum(count_over_time({job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"security\"` | json dest=\"RequestHost\",peer=\"ClientHost\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | json | PathClass=~\"sensitive|traversal\" or QueryClass=~\"sql_pattern|script_pattern|traversal\" or RequestBody=~\"sql_pattern|script_pattern|traversal\" or RequestHeaders=~\"multiple_auth|method_override\" | keep job [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"security\"` |~ `${signal:raw}` | json dest=\"RequestHost\",peer=\"ClientHost\",entry=\"EntryPointName\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | json | PathClass=~\"sensitive|traversal\" or QueryClass=~\"sql_pattern|script_pattern|traversal\" or RequestBody=~\"sql_pattern|script_pattern|traversal\" or RequestHeaders=~\"multiple_auth|method_override\" | keep job [$__range])) or vector(0)",
           "maxLines": 200,
           "queryType": "instant",
           "refId": "A"
@@ -189,7 +189,7 @@
           },
           "direction": "backward",
           "editorMode": "code",
-          "expr": "sum(count_over_time({job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"security\"` | json dest=\"RequestHost\",peer=\"ClientHost\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | json | PathClass=~\"sensitive|traversal\" or QueryClass=~\"sql_pattern|script_pattern|traversal\" or RequestBody=~\"sql_pattern|script_pattern|traversal\" or RequestHeaders=~\"multiple_auth|method_override\" | code=~\"2..\" | keep job [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"security\"` |~ `${signal:raw}` | json dest=\"RequestHost\",peer=\"ClientHost\",entry=\"EntryPointName\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | json | PathClass=~\"sensitive|traversal\" or QueryClass=~\"sql_pattern|script_pattern|traversal\" or RequestBody=~\"sql_pattern|script_pattern|traversal\" or RequestHeaders=~\"multiple_auth|method_override\" | code=~\"2..\" | keep job [$__range])) or vector(0)",
           "maxLines": 200,
           "queryType": "instant",
           "refId": "A"
@@ -256,7 +256,7 @@
         "type": "loki",
         "uid": "homelab-loki"
       },
-      "description": "최근 200건입니다. 패턴 일치는 침해 판정이 아닙니다. 2xx 응답과 반복 출발지를 함께 보세요.",
+      "description": "[이전 형식]은 경로 일부만 남은 과거 기록입니다. 2xx는 HTTP 처리 결과입니다. 응답 형식과 크기, 원본 서버 응답, 반복 여부를 함께 보세요. 식별자와 경로가 보이므로 화면을 공유할 때 주의하세요.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -282,7 +282,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 115
+                "value": 105
               },
               {
                 "id": "unit",
@@ -298,11 +298,64 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "점검 이유"
+                "value": "점검 이유 ↗"
               },
               {
                 "id": "custom.width",
-                "value": 150
+                "value": 172
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "targetBlank": false,
+                    "title": "요청과 응답 대조",
+                    "url": "/d/homelab-trace/trace?var-trace=${__data.fields[\"TraceId\"]}&from=${__from}&to=${__to}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "MatchIn"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "탐지 위치"
+              },
+              {
+                "id": "custom.width",
+                "value": 93
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Path"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "요청 경로"
+              },
+              {
+                "id": "custom.width",
+                "value": 255
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto",
+                  "wrapText": true
+                }
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
               }
             ]
           },
@@ -314,11 +367,11 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "응답"
+                "value": "코드"
               },
               {
                 "id": "custom.width",
-                "value": 74
+                "value": 66
               },
               {
                 "id": "thresholds",
@@ -359,16 +412,32 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "RequestMethod"
+              "options": "Outcome"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "방식"
+                "value": "응답 해석"
               },
               {
                 "id": "custom.width",
-                "value": 82
+                "value": 142
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RequestHost"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "호스트"
+              },
+              {
+                "id": "custom.width",
+                "value": 207
               }
             ]
           },
@@ -384,31 +453,75 @@
               },
               {
                 "id": "custom.width",
-                "value": 135
+                "value": 146
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "RequestHost"
+              "options": "RequestMethod"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "호스트"
+                "value": "방식"
+              },
+              {
+                "id": "custom.width",
+                "value": 75
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "PathShape"
+              "options": "ContentClass"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "경로 형태"
+                "value": "유형"
+              },
+              {
+                "id": "custom.width",
+                "value": 87
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ResponseBytes"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "응답량"
+              },
+              {
+                "id": "custom.width",
+                "value": 85
+              },
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PathSegment"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "경로 구간"
+              },
+              {
+                "id": "custom.width",
+                "value": 95
               }
             ]
           },
@@ -424,7 +537,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 298
+                "value": 287
               },
               {
                 "id": "links",
@@ -447,14 +560,14 @@
         ]
       },
       "gridPos": {
-        "h": 8,
+        "h": 9,
         "w": 24,
         "x": 0,
         "y": 4
       },
       "id": 5,
       "options": {
-        "cellHeight": "sm",
+        "cellHeight": "md",
         "enablePagination": true,
         "footer": {
           "show": false
@@ -469,13 +582,13 @@
           },
           "direction": "backward",
           "editorMode": "code",
-          "expr": "{job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"security\"` | json dest=\"RequestHost\",peer=\"ClientHost\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | json | PathClass=~\"sensitive|traversal\" or QueryClass=~\"sql_pattern|script_pattern|traversal\" or RequestBody=~\"sql_pattern|script_pattern|traversal\" or RequestHeaders=~\"multiple_auth|method_override\" | line_format `{\"TraceId\":\"{{.TraceId | default \"\"}}\",\"RequestMethod\":\"{{.RequestMethod}}\",\"ClientHost\":\"{{.ClientHost}}\",\"RequestHost\":\"{{.RequestHost}}\",\"PathShape\":\"{{.PathShape}}\",\"DownstreamStatus\":{{.DownstreamStatus | default \"0\"}},\"Reason\":\"{{if eq .PathClass \"sensitive\"}}민감 경로{{else if eq .PathClass \"traversal\"}}상위 경로{{else if eq .RequestHeaders \"multiple_auth\"}}인증 헤더 중복{{else if eq .RequestHeaders \"method_override\"}}요청 방식 변경{{else if or (eq .QueryClass \"sql_pattern\") (eq .RequestBody \"sql_pattern\")}}SQL 패턴{{else if or (eq .QueryClass \"script_pattern\") (eq .RequestBody \"script_pattern\")}}스크립트 패턴{{else}}상위 경로 패턴{{end}}\",\"QueryClass\":\"{{.QueryClass}}\"}`",
+          "expr": "{job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"security\"` |~ `${signal:raw}` | json dest=\"RequestHost\",peer=\"ClientHost\",entry=\"EntryPointName\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | json | PathClass=~\"sensitive|traversal\" or QueryClass=~\"sql_pattern|script_pattern|traversal\" or RequestBody=~\"sql_pattern|script_pattern|traversal\" or RequestHeaders=~\"multiple_auth|method_override\" | line_format `{\"TraceId\":\"{{.TraceId | default \"\"}}\",\"RequestMethod\":\"{{.RequestMethod | default \"\"}}\",\"ClientHost\":\"{{.ClientHost | default \"\"}}\",\"RequestHost\":\"{{.RequestHost | default \"\"}}\",\"Path\":{{if .RequestPath}}{{printf \"%q\" .RequestPath}}{{else}}{{printf \"%q\" (printf \"[이전 형식] %s\" (.PathShape | default \"미기록\"))}}{{end}},\"MatchIn\":\"{{if or (eq .PathClass \"sensitive\") (eq .PathClass \"traversal\")}}경로{{else}}{{if or (eq .RequestHeaders \"multiple_auth\") (eq .RequestHeaders \"method_override\")}}헤더{{else}}{{if or (eq .QueryClass \"sql_pattern\") (eq .QueryClass \"script_pattern\") (eq .QueryClass \"traversal\")}}쿼리{{else}}요청 본문{{end}}{{end}}{{end}}\",\"QueryClass\":\"{{.QueryClass | default \"\"}}\",\"PathRule\":\"{{.PathRule | default \"\"}}\",\"ResponseBytes\":{{.ResponseBytes | default \"null\"}},\"ContentClass\":\"{{.ContentClass | default \"\"}}\",\"PathSegment\":\"{{.PathSegment | default \"\"}}\",\"Reason\":\"{{if eq .PathRule \"git_head\"}}Git HEAD 조회{{else}}{{if eq .PathRule \"git_config\"}}Git 설정 조회{{else}}{{if eq .PathRule \"git_path\"}}Git 경로 접근{{else}}{{if eq .PathRule \"env_file\"}}환경 파일 조회{{else}}{{if eq .PathRule \"env_variant\"}}환경 파일 변형{{else}}{{if eq .PathRule \"env_prefix\"}}환경 파일 접두어{{else}}{{if eq .PathRule \"backup_name\"}}백업 파일 조회{{else}}{{if eq .PathRule \"backup_prefix\"}}백업 경로 접근{{else}}{{if eq .PathRule \"backup_extension\"}}백업 확장자{{else}}{{if eq .PathRule \"system_passwd\"}}시스템 계정 파일{{else}}{{if eq .PathRule \"traversal\"}}상위 경로 참조{{else}}{{if eq .PathShape \"/.git/config\"}}Git 설정 조회{{else}}{{if eq .PathShape \"/.env\"}}환경 파일 조회{{else}}{{if hasPrefix \"/.git/\" .PathShape}}Git 경로 접근{{else}}{{if eq .PathClass \"sensitive\"}}민감 경로 · 세부 미기록{{else}}{{if eq .PathClass \"traversal\"}}상위 경로 참조{{else}}{{if eq .RequestHeaders \"multiple_auth\"}}인증 헤더 중복{{else}}{{if eq .RequestHeaders \"method_override\"}}요청 방식 변경{{else}}{{if eq .QueryClass \"sql_pattern\"}}쿼리 · SQL 패턴{{else}}{{if eq .RequestBody \"sql_pattern\"}}본문 · SQL 패턴{{else}}{{if eq .QueryClass \"script_pattern\"}}쿼리 · 스크립트 패턴{{else}}{{if eq .RequestBody \"script_pattern\"}}본문 · 스크립트 패턴{{else}}상위 경로 패턴{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}\",\"Outcome\":\"{{if eq .RedirectClass \"https_upgrade\"}}HTTPS 전환{{else}}{{if eq .RedirectClass \"login\"}}로그인 이동{{else}}{{if eq .RedirectClass \"external\"}}다른 호스트로 이동{{else}}{{if eq .RedirectClass \"local\"}}내부 경로 이동{{else}}{{if eq .RedirectClass \"missing\"}}이동 주소 없음{{else}}{{if eq .DownstreamStatus \"0\"}}완료 전{{else}}{{if hasPrefix \"3\" .DownstreamStatus}}3xx · 상세 확인{{else}}{{if or (eq .DownstreamStatus \"401\") (eq .DownstreamStatus \"403\")}}인증·권한 거부{{else}}{{if eq .DownstreamStatus \"404\"}}찾을 수 없음{{else}}{{if hasPrefix \"4\" .DownstreamStatus}}요청 오류{{else}}{{if hasPrefix \"5\" .DownstreamStatus}}서버 오류{{else}}{{if hasPrefix \"2\" .DownstreamStatus}}내용 확인 · 2xx{{else}}확인 필요{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}{{end}}\",\"DownstreamStatus\":{{.DownstreamStatus | default \"0\"}}}`",
           "maxLines": 200,
           "queryType": "range",
           "refId": "A"
         }
       ],
-      "title": "우선 확인할 요청 · 추적 ID를 누르면 전체 흐름이 열립니다",
+      "title": "점검 후보 · 이유를 누르면 요청과 응답을 함께 봅니다",
       "transformations": [
         {
           "id": "extractFields",
@@ -493,11 +606,16 @@
               "names": [
                 "Time",
                 "Reason",
+                "MatchIn",
+                "Path",
                 "DownstreamStatus",
-                "RequestMethod",
-                "ClientHost",
+                "Outcome",
                 "RequestHost",
-                "PathShape",
+                "ClientHost",
+                "RequestMethod",
+                "ContentClass",
+                "ResponseBytes",
+                "PathSegment",
                 "TraceId"
               ]
             }
@@ -508,14 +626,19 @@
           "options": {
             "excludeByName": {},
             "indexByName": {
-              "ClientHost": 4,
-              "DownstreamStatus": 2,
-              "PathShape": 6,
+              "ClientHost": 7,
+              "ContentClass": 9,
+              "DownstreamStatus": 4,
+              "MatchIn": 2,
+              "Outcome": 5,
+              "Path": 3,
+              "PathSegment": 11,
               "Reason": 1,
-              "RequestHost": 5,
-              "RequestMethod": 3,
+              "RequestHost": 6,
+              "RequestMethod": 8,
+              "ResponseBytes": 10,
               "Time": 0,
-              "TraceId": 7
+              "TraceId": 12
             },
             "renameByName": {}
           }
@@ -750,7 +873,7 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 12
+        "y": 13
       },
       "id": 6,
       "options": {
@@ -769,7 +892,7 @@
           },
           "direction": "backward",
           "editorMode": "code",
-          "expr": "{job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",peer=\"ClientHost\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | json tier=\"EntryPointName\" | tier=~\"web|websecure\"",
+          "expr": "{job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",peer=\"ClientHost\",entry=\"EntryPointName\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | code=~`${code:raw}` | verb=~`${method:raw}`",
           "maxLines": 200,
           "queryType": "range",
           "refId": "A"
@@ -1068,7 +1191,7 @@
         "h": 11,
         "w": 24,
         "x": 0,
-        "y": 24
+        "y": 25
       },
       "id": 7,
       "options": {
@@ -1146,555 +1269,1915 @@
       "type": "table"
     },
     {
-      "datasource": {
-        "type": "loki",
-        "uid": "homelab-loki"
-      },
-      "description": "민감한 값을 가린 분류만 남깁니다. 본문 검사는 지원 형식의 첫 4 KiB에 한합니다.",
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "align": "left",
-            "cellOptions": {
-              "type": "auto"
-            },
-            "filterable": true,
-            "inspect": false
-          },
-          "noValue": "·"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Time"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "시각"
-              },
-              {
-                "id": "custom.width",
-                "value": 115
-              },
-              {
-                "id": "unit",
-                "value": "time:HH:mm:ss.SSS"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "DownstreamStatus"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "응답"
-              },
-              {
-                "id": "custom.width",
-                "value": 74
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "text",
-                      "value": null
-                    },
-                    {
-                      "color": "green",
-                      "value": 200
-                    },
-                    {
-                      "color": "blue",
-                      "value": 300
-                    },
-                    {
-                      "color": "orange",
-                      "value": 400
-                    },
-                    {
-                      "color": "red",
-                      "value": 500
-                    }
-                  ]
-                }
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-text"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "RequestMethod"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "방식"
-              },
-              {
-                "id": "custom.width",
-                "value": 82
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "RequestHost"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "호스트"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "PathShape"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "경로 형태"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "PathClass"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "경로"
-              },
-              {
-                "id": "custom.width",
-                "value": 116
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "QueryClass"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "쿼리"
-              },
-              {
-                "id": "custom.width",
-                "value": 120
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "RequestBody"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "요청 본문"
-              },
-              {
-                "id": "custom.width",
-                "value": 126
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "ResponseBody"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "응답 본문"
-              },
-              {
-                "id": "custom.width",
-                "value": 126
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "TraceId"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "추적 ID ↗"
-              },
-              {
-                "id": "custom.width",
-                "value": 298
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "targetBlank": false,
-                    "title": "전체 호출 흐름",
-                    "url": "/d/homelab-trace/trace?var-trace=${__value.raw}&from=${__from}&to=${__to}"
-                  }
-                ]
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "auto"
-                }
-              }
-            ]
-          }
-        ]
-      },
+      "collapsed": true,
       "gridPos": {
-        "h": 10,
+        "h": 1,
         "w": 24,
         "x": 0,
-        "y": 35
+        "y": 36
       },
-      "id": 8,
-      "options": {
-        "cellHeight": "sm",
-        "enablePagination": true,
-        "footer": {
-          "show": false
-        },
-        "showHeader": true
-      },
-      "targets": [
+      "id": 110,
+      "panels": [
         {
           "datasource": {
             "type": "loki",
             "uid": "homelab-loki"
           },
-          "direction": "backward",
-          "editorMode": "code",
-          "expr": "{job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"security\"` | json dest=\"RequestHost\",peer=\"ClientHost\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | json",
-          "maxLines": 200,
-          "queryType": "range",
-          "refId": "A"
-        }
-      ],
-      "title": "경로와 입력 분류 · 라우터가 처리한 요청",
-      "transformations": [
-        {
-          "id": "extractFields",
-          "options": {
-            "format": "json",
-            "keepTime": true,
-            "replace": true,
-            "source": "Line"
-          }
-        },
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "Time",
-                "DownstreamStatus",
-                "RequestMethod",
-                "RequestHost",
-                "PathShape",
-                "PathClass",
-                "QueryClass",
-                "RequestBody",
-                "ResponseBody",
-                "TraceId"
-              ]
-            }
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {},
-            "indexByName": {
-              "DownstreamStatus": 1,
-              "PathClass": 5,
-              "PathShape": 4,
-              "QueryClass": 6,
-              "RequestBody": 7,
-              "RequestHost": 3,
-              "RequestMethod": 2,
-              "ResponseBody": 8,
-              "Time": 0,
-              "TraceId": 9
+          "description": "HTTP 401과 403의 합계입니다. 정상적인 로그인 과정에서도 발생할 수 있습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "orange",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
             },
-            "renameByName": {}
-          }
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 0,
+            "y": 37
+          },
+          "id": 42,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum(count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | status=~\"401|403\" | keep job [$__range])) or (0 * sum(count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | keep job [$__range])))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "인증·권한 거부",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "존재하지 않는 주소에 대한 반복 접근이 특정 IP에 집중되는지 확인하세요.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "yellow",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 4,
+            "y": 37
+          },
+          "id": 43,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum(count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | status=\"404\" | keep job [$__range])) or (0 * sum(count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | keep job [$__range])))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "찾을 수 없음 · 404",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "Traefik 또는 앱이 429로 응답한 횟수입니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "purple",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 8,
+            "y": 37
+          },
+          "id": 44,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum(count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | status=\"429\" | keep job [$__range])) or (0 * sum(count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | keep job [$__range])))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "요청 제한 · 429",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "클라이언트가 받은 코드 기준입니다. 로그의 OriginStatus로 앱 응답과 비교하세요.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "red",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 4,
+            "x": 12,
+            "y": 37
+          },
+          "id": 45,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum(count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | status=~\"5..\" | keep job [$__range])) or (0 * sum(count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | keep job [$__range])))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "서버 오류 · 5xx",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "Traefik이 응답으로 보낸 본문 크기의 합입니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "green",
+                "mode": "fixed"
+              },
+              "decimals": 1,
+              "noValue": "자료 없음",
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 4,
+            "w": 8,
+            "x": 16,
+            "y": 37
+          },
+          "id": 46,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "textMode": "value"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum(sum_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\", size=\"DownstreamContentSize\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | keep size | unwrap size | __error__=\"\" [$__range]))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "외부로 보낸 응답",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "막대 한 개는 해당 시간 구간에 끝난 요청 수입니다. 0은 HTTP 응답 코드가 기록되지 않은 경우입니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisLabel": "요청 수",
+                "barAlignment": 0,
+                "drawStyle": "bars",
+                "fillOpacity": 72,
+                "lineWidth": 0,
+                "showPoints": "never",
+                "stacking": {
+                  "group": "http",
+                  "mode": "normal"
+                }
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 41
+          },
+          "id": 47,
+          "options": {
+            "legend": {
+              "calcs": [
+                "sum"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum by (status) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | keep status [$__auto]))",
+              "legendFormat": "HTTP {{status}}",
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "들어온 요청 · Traefik",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "막대 한 개는 해당 시간 구간에 끝난 요청 수입니다. 0은 HTTP 응답 코드가 기록되지 않은 경우입니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisLabel": "요청 수",
+                "barAlignment": 0,
+                "drawStyle": "bars",
+                "fillOpacity": 72,
+                "lineWidth": 0,
+                "showPoints": "never",
+                "stacking": {
+                  "group": "http",
+                  "mode": "normal"
+                }
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 41
+          },
+          "id": 48,
+          "options": {
+            "legend": {
+              "calcs": [
+                "sum"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum by (status) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\" | __error__=\"\" | source=~`${app:raw}` | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | keep status [$__auto]))",
+              "legendFormat": "HTTP {{status}}",
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "외부로 보낸 요청 · 공통 프록시",
+          "type": "timeseries"
         }
       ],
-      "type": "table"
+      "title": "응답 코드별 추이와 전송량",
+      "type": "row"
     },
     {
-      "datasource": {
-        "type": "loki",
-        "uid": "homelab-loki"
-      },
-      "description": "기본 404는 보안 미들웨어를 거치지 않습니다. 웹 요청의 접근 기록만 남습니다.",
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "align": "left",
-            "cellOptions": {
-              "type": "auto"
-            },
-            "filterable": true,
-            "inspect": false
-          },
-          "noValue": "·"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Time"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "시각"
-              },
-              {
-                "id": "custom.width",
-                "value": 115
-              },
-              {
-                "id": "unit",
-                "value": "time:HH:mm:ss.SSS"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "ClientHost"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "출발지"
-              },
-              {
-                "id": "custom.width",
-                "value": 135
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "RequestHost"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "호스트"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "RequestMethod"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "방식"
-              },
-              {
-                "id": "custom.width",
-                "value": 82
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "DownstreamStatus"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "응답"
-              },
-              {
-                "id": "custom.width",
-                "value": 74
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "text",
-                      "value": null
-                    },
-                    {
-                      "color": "green",
-                      "value": 200
-                    },
-                    {
-                      "color": "blue",
-                      "value": 300
-                    },
-                    {
-                      "color": "orange",
-                      "value": 400
-                    },
-                    {
-                      "color": "red",
-                      "value": 500
-                    }
-                  ]
-                }
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-text"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "TraceId"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "추적 ID ↗"
-              },
-              {
-                "id": "custom.width",
-                "value": 298
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "targetBlank": false,
-                    "title": "전체 호출 흐름",
-                    "url": "/d/homelab-trace/trace?var-trace=${__value.raw}&from=${__from}&to=${__to}"
-                  }
-                ]
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "auto"
-                }
-              }
-            ]
-          }
-        ]
-      },
+      "collapsed": true,
       "gridPos": {
-        "h": 7,
+        "h": 1,
         "w": 24,
         "x": 0,
-        "y": 45
+        "y": 37
       },
-      "id": 9,
-      "options": {
-        "cellHeight": "sm",
-        "enablePagination": true,
-        "footer": {
-          "show": false
-        },
-        "showHeader": true
-      },
-      "targets": [
+      "id": 111,
+      "panels": [
         {
           "datasource": {
             "type": "loki",
             "uid": "homelab-loki"
           },
-          "direction": "backward",
-          "editorMode": "code",
-          "expr": "{job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",peer=\"ClientHost\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | json tier=\"EntryPointName\" | tier=~\"web|websecure\" | json matched=\"RouteMatched\" | matched=\"false\"",
-          "maxLines": 200,
-          "queryType": "range",
-          "refId": "A"
-        }
-      ],
-      "title": "라우터에 연결되지 않은 요청",
-      "transformations": [
-        {
-          "id": "extractFields",
-          "options": {
-            "format": "json",
-            "keepTime": true,
-            "replace": true,
-            "source": "Line"
-          }
-        },
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "Time",
-                "ClientHost",
-                "RequestHost",
-                "RequestMethod",
-                "DownstreamStatus",
-                "TraceId"
-              ]
-            }
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {},
-            "indexByName": {
-              "ClientHost": 1,
-              "DownstreamStatus": 4,
-              "RequestHost": 2,
-              "RequestMethod": 3,
-              "Time": 0,
-              "TraceId": 5
+          "description": "반복된 인증 실패와 요청 제한을 함께 확인하세요. IP는 직접 연결한 상대 기준입니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "orange",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
             },
-            "renameByName": {}
-          }
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 38
+          },
+          "id": 49,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (peer) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | peer!=\"\" | status=~\"401|403|429\" | keep peer [$__range])))",
+              "legendFormat": "{{peer}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "출발지별 401·403·429",
+          "type": "bargauge"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "특정 IP에서 404가 급증하면 수신 로그와 비교하세요. 404만으로 공격을 확정할 수 없습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "yellow",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 38
+          },
+          "id": 50,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (peer) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | peer!=\"\" | status=\"404\" | keep peer [$__range])))",
+              "legendFormat": "{{peer}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "출발지별 404",
+          "type": "bargauge"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "이미지나 파일 내려받기도 포함합니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "green",
+                "mode": "fixed"
+              },
+              "decimals": 1,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 38
+          },
+          "id": 51,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (peer) (sum_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\", size=\"DownstreamContentSize\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | peer!=\"\" | keep peer,size | unwrap size | __error__=\"\" [$__range])))",
+              "legendFormat": "{{peer}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "출발지별 응답 크기",
+          "type": "bargauge"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "Traefik이 본 직접 연결 상대입니다. 중간 장비가 주소를 바꾸면 여러 사용자가 한 주소로 보일 수 있습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "blue",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 46
+          },
+          "id": 52,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (peer) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | peer!=\"\" | keep peer [$__range])))",
+              "legendFormat": "{{peer}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "요청이 많은 출발지",
+          "type": "bargauge"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "요청의 호스트입니다. 등록되지 않은 호스트가 포함될 수 있습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "blue",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 46
+          },
+          "id": 53,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (dest) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | dest!=\"\" | keep dest [$__range])))",
+              "legendFormat": "{{dest}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "수신 호스트별 요청",
+          "type": "bargauge"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "공통 프록시를 거친 요청만 집계합니다. 출발지 IP 필터는 적용하지 않습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "purple",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 46
+          },
+          "id": 54,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\" | __error__=\"\" | source=~`${app:raw}` | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | dest!=\"\" | keep dest [$__range])))",
+              "legendFormat": "{{dest}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "공통 프록시의 외부 목적지",
+          "type": "bargauge"
         }
       ],
-      "type": "table"
+      "title": "반복 요청 · 출발지, 호스트, 외부 목적지",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 38
+      },
+      "id": 112,
+      "panels": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "라우터가 처리한 요청에서 경로를 분류합니다. 정상 요청도 민감 경로로 분류될 수 있습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "orange",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 39
+          },
+          "id": 58,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (class) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` |~ `${signal:raw}` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\", class=\"PathClass\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | class!=\"\" | keep class [$__range])))",
+              "legendFormat": "{{class}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "웹 요청 경로 분류",
+          "type": "bargauge"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "쿼리 원문을 저장하지 않고 검사한 결과입니다. 실제 인증 값은 볼 수 없습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "blue",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 39
+          },
+          "id": 59,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (class) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` |~ `${signal:raw}` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\", class=\"QueryClass\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | class!=\"\" | keep class [$__range])))",
+              "legendFormat": "{{class}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "쿼리 분류",
+          "type": "bargauge"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "관리자 화면, 민감한 파일, 상위 디렉터리 접근 패턴을 포함합니다. 정상 관리 요청도 집계될 수 있습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "yellow",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 39
+          },
+          "id": 60,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (peer) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` |~ `${signal:raw}` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\", class=\"PathClass\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | class=~\"admin|sensitive|traversal\" | peer!=\"\" | keep peer [$__range])))",
+              "legendFormat": "{{peer}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "출발지별 민감 경로 요청",
+          "type": "bargauge"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "인증 방식, 교차 출처 여부, 요청 방식 재지정 등입니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "blue",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 6,
+            "x": 0,
+            "y": 47
+          },
+          "id": 62,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (class) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` |~ `${signal:raw}` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\", class=\"RequestHeaders\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | class!=\"\" | keep class [$__range])))",
+              "legendFormat": "{{class}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "요청 헤더 분류",
+          "type": "bargauge"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "본문을 읽지 못한 경우와 비어 있는 경우를 구분합니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "green",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 6,
+            "x": 6,
+            "y": 47
+          },
+          "id": 63,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (class) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` |~ `${signal:raw}` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\", class=\"RequestBody\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | class!=\"\" | keep class [$__range])))",
+              "legendFormat": "{{class}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "요청 본문 분류",
+          "type": "bargauge"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "쿠키 속성, 외부 주소로의 이동, 내려받기 등입니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "purple",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 6,
+            "x": 12,
+            "y": 47
+          },
+          "id": 64,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (class) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` |~ `${signal:raw}` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\", class=\"ResponseHeaders\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | class!=\"\" | keep class [$__range])))",
+              "legendFormat": "{{class}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "응답 헤더 분류",
+          "type": "bargauge"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "정상 웹 페이지도 스크립트 패턴과 일치할 수 있습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "fixedColor": "orange",
+                "mode": "fixed"
+              },
+              "decimals": 0,
+              "min": 0,
+              "noValue": "자료 없음",
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 6,
+            "x": 18,
+            "y": 47
+          },
+          "id": 65,
+          "options": {
+            "displayMode": "gradient",
+            "namePlacement": "auto",
+            "orientation": "horizontal",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showUnfilled": false,
+            "valueMode": "color"
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(10, sum by (class) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` |~ `${signal:raw}` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\", class=\"ResponseBody\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | class!=\"\" | keep class [$__range])))",
+              "legendFormat": "{{class}}",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "응답 본문 분류",
+          "type": "bargauge"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "기존 기록에는 경로 분류 형태만 남아 있습니다. 새 기록은 쿼리를 제외한 실제 경로를 보여 줍니다. 비밀값 제외 여부와 4 KiB 한도 초과 여부는 별도 열에 표시합니다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "left",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": true,
+                "inspect": false
+              },
+              "noValue": "·"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "시각"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 115
+                  },
+                  {
+                    "id": "unit",
+                    "value": "time:HH:mm:ss.SSS"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "DownstreamStatus"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "응답"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 74
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "text",
+                          "value": null
+                        },
+                        {
+                          "color": "green",
+                          "value": 200
+                        },
+                        {
+                          "color": "blue",
+                          "value": 300
+                        },
+                        {
+                          "color": "orange",
+                          "value": 400
+                        },
+                        {
+                          "color": "red",
+                          "value": 500
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "RequestMethod"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "방식"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 82
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "RequestHost"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "호스트"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 160
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "PathShape"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "경로 분류 형태"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 160
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "RequestPath"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "실제 경로"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 330
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "auto",
+                      "wrapText": true
+                    }
+                  },
+                  {
+                    "id": "custom.inspect",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "PathRedacted"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "비밀 제외"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 92
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "PathTruncated"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "길이 초과"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 92
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "PathClass"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "경로"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 116
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "QueryClass"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "쿼리"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 120
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "RequestBody"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "요청 본문"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 126
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "ResponseBody"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "응답 본문"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 126
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "TraceId"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "추적 ID ↗"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 298
+                  },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "targetBlank": false,
+                        "title": "전체 호출 흐름",
+                        "url": "/d/homelab-trace/trace?var-trace=${__value.raw}&from=${__from}&to=${__to}"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "auto"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 9,
+            "w": 24,
+            "x": 0,
+            "y": 54
+          },
+          "id": 8,
+          "options": {
+            "cellHeight": "sm",
+            "enablePagination": true,
+            "footer": {
+              "show": false
+            },
+            "showHeader": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "direction": "backward",
+              "editorMode": "code",
+              "expr": "{job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"security\"` |~ `${signal:raw}` | json dest=\"RequestHost\",peer=\"ClientHost\",entry=\"EntryPointName\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | json",
+              "maxLines": 200,
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "경로와 입력 분류 · 라우터가 처리한 요청",
+          "transformations": [
+            {
+              "id": "extractFields",
+              "options": {
+                "format": "json",
+                "keepTime": true,
+                "replace": true,
+                "source": "Line"
+              }
+            },
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "Time",
+                    "DownstreamStatus",
+                    "RequestMethod",
+                    "RequestHost",
+                    "RequestPath",
+                    "PathClass",
+                    "QueryClass",
+                    "RequestBody",
+                    "ResponseBody",
+                    "TraceId",
+                    "PathTruncated",
+                    "PathRedacted",
+                    "PathShape"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {},
+                "indexByName": {
+                  "DownstreamStatus": 1,
+                  "PathClass": 5,
+                  "PathRedacted": 11,
+                  "PathShape": 12,
+                  "PathTruncated": 10,
+                  "QueryClass": 6,
+                  "RequestBody": 7,
+                  "RequestHost": 3,
+                  "RequestMethod": 2,
+                  "RequestPath": 4,
+                  "ResponseBody": 8,
+                  "Time": 0,
+                  "TraceId": 9
+                },
+                "renameByName": {}
+              }
+            }
+          ],
+          "type": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "요청과 응답에서 실제 읽거나 쓴 첫 4 KiB까지 검사합니다. Truncated는 일부만 검사했다는 뜻입니다. 라우터 미일치 404는 수신 로그에서 확인하세요. StartedAt과 접근 로그의 StartUTC는 기록 시점이 달라 IP와 방식도 대조해야 합니다.",
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "자료 없음"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 10,
+            "w": 24,
+            "x": 0,
+            "y": 63
+          },
+          "id": 61,
+          "options": {
+            "dedupStrategy": "none",
+            "enableLogDetails": true,
+            "prettifyLogMessage": false,
+            "showCommonLabels": false,
+            "showLabels": false,
+            "showTime": true,
+            "sortOrder": "Descending",
+            "wrapLogMessage": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "direction": "backward",
+              "editorMode": "code",
+              "expr": "{cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` |~ `${signal:raw}` | json dest=\"RequestHost\",verb=\"RequestMethod\",status=\"DownstreamStatus\",peer=\"ClientHost\",entry=\"EntryPointName\" | __error__=\"\" | dest=~`${host:raw}` | verb=~`${method:raw}` | status=~`${code:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}`",
+              "legendFormat": "",
+              "maxLines": 500,
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "웹 요청 탐지 근거 · 경로, 쿼리, 헤더와 본문",
+          "type": "logs"
+        }
+      ],
+      "title": "탐지 근거 · 경로, 쿼리, 헤더, 본문",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 39
+      },
+      "id": 113,
+      "panels": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "기본 404는 보안 미들웨어를 거치지 않습니다. 웹 요청의 접근 기록만 남습니다.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "left",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": true,
+                "inspect": false
+              },
+              "noValue": "·"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "시각"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 115
+                  },
+                  {
+                    "id": "unit",
+                    "value": "time:HH:mm:ss.SSS"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "ClientHost"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "출발지"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 135
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "RequestHost"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "호스트"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "RequestMethod"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "방식"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 82
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "DownstreamStatus"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "응답"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 74
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "text",
+                          "value": null
+                        },
+                        {
+                          "color": "green",
+                          "value": 200
+                        },
+                        {
+                          "color": "blue",
+                          "value": 300
+                        },
+                        {
+                          "color": "orange",
+                          "value": 400
+                        },
+                        {
+                          "color": "red",
+                          "value": 500
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "TraceId"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "추적 ID ↗"
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 298
+                  },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "targetBlank": false,
+                        "title": "전체 호출 흐름",
+                        "url": "/d/homelab-trace/trace?var-trace=${__value.raw}&from=${__from}&to=${__to}"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "auto"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 24,
+            "x": 0,
+            "y": 40
+          },
+          "id": 9,
+          "options": {
+            "cellHeight": "sm",
+            "enablePagination": true,
+            "footer": {
+              "show": false
+            },
+            "showHeader": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "direction": "backward",
+              "editorMode": "code",
+              "expr": "{job=\"traefik\",cluster=\"k3s\"} |= `\"kind\":\"access\"` | json dest=\"RequestHost\",peer=\"ClientHost\",entry=\"EntryPointName\",code=\"DownstreamStatus\",verb=\"RequestMethod\" | __error__=\"\" | dest=~`${host:raw}` | peer=~`${ip:raw}` | entry=~`${entry:raw}` | code=~`${code:raw}` | verb=~`${method:raw}` | json matched=\"RouteMatched\" | matched=\"false\"",
+              "maxLines": 200,
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "라우터에 연결되지 않은 요청",
+          "transformations": [
+            {
+              "id": "extractFields",
+              "options": {
+                "format": "json",
+                "keepTime": true,
+                "replace": true,
+                "source": "Line"
+              }
+            },
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "Time",
+                    "ClientHost",
+                    "RequestHost",
+                    "RequestMethod",
+                    "DownstreamStatus",
+                    "TraceId"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {},
+                "indexByName": {
+                  "ClientHost": 1,
+                  "DownstreamStatus": 4,
+                  "RequestHost": 2,
+                  "RequestMethod": 3,
+                  "Time": 0,
+                  "TraceId": 5
+                },
+                "renameByName": {}
+              }
+            }
+          ],
+          "type": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "homelab-loki"
+          },
+          "description": "재시작, 인증서, 연결 오류 등 운영 기록입니다. 요청 필터와 관계없이 두 서비스의 이벤트를 표시합니다.",
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "자료 없음"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 47
+          },
+          "id": 57,
+          "options": {
+            "dedupStrategy": "none",
+            "enableLogDetails": true,
+            "prettifyLogMessage": false,
+            "showCommonLabels": false,
+            "showLabels": false,
+            "showTime": true,
+            "sortOrder": "Descending",
+            "wrapLogMessage": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "direction": "backward",
+              "editorMode": "code",
+              "expr": "{cluster=\"k3s\",job=~\"traefik|central-egress\"} |= `\"kind\":\"general\"` | line_format `{{.job}}  {{ __line__ }}`",
+              "legendFormat": "",
+              "maxLines": 500,
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "title": "운영 이벤트 · Traefik과 공통 프록시",
+          "type": "logs"
+        }
+      ],
+      "title": "라우터 미일치와 운영 이벤트",
+      "type": "row"
     }
   ],
-  "refresh": "",
+  "refresh": "5m",
   "schemaVersion": 39,
   "tags": [
     "homelab",
@@ -1702,6 +3185,49 @@
   ],
   "templating": {
     "list": [
+      {
+        "current": {
+          "selected": true,
+          "text": "HTTP·HTTPS",
+          "value": "web|websecure"
+        },
+        "description": "HTTP·HTTPS를 고르면 Traefik의 상태 확인과 메트릭 조회를 제외합니다.",
+        "hide": 0,
+        "includeAll": false,
+        "label": "수신 진입점",
+        "multi": false,
+        "name": "entry",
+        "options": [
+          {
+            "selected": false,
+            "text": "전체",
+            "value": ".*"
+          },
+          {
+            "selected": true,
+            "text": "HTTP·HTTPS",
+            "value": "web|websecure"
+          },
+          {
+            "selected": false,
+            "text": "HTTP",
+            "value": "web"
+          },
+          {
+            "selected": false,
+            "text": "HTTPS",
+            "value": "websecure"
+          },
+          {
+            "selected": false,
+            "text": "상태 확인·메트릭",
+            "value": "traefik|metrics"
+          }
+        ],
+        "query": "전체 : .*, HTTP·HTTPS : web|websecure, HTTP : web, HTTPS : websecure, 상태 확인·메트릭 : traefik|metrics",
+        "skipUrlSync": false,
+        "type": "custom"
+      },
       {
         "current": {
           "text": ".*",
@@ -1771,11 +3297,59 @@
         "query": ".*",
         "skipUrlSync": false,
         "type": "textbox"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "전체",
+          "value": ".*"
+        },
+        "description": "탐지 분류와 근거에만 적용됩니다. 패턴 일치만으로 공격이나 정보 노출을 확정하지 마세요.",
+        "hide": 0,
+        "includeAll": false,
+        "label": "탐지 분류",
+        "multi": false,
+        "name": "signal",
+        "options": [
+          {
+            "selected": true,
+            "text": "전체",
+            "value": ".*"
+          },
+          {
+            "selected": false,
+            "text": "점검 후보",
+            "value": "sensitive|traversal|sql_pattern|script_pattern|multiple_auth|method_override"
+          },
+          {
+            "selected": false,
+            "text": "경로 탐색",
+            "value": "sensitive|traversal|admin"
+          },
+          {
+            "selected": false,
+            "text": "입력 패턴",
+            "value": "sql_pattern|script_pattern|traversal"
+          },
+          {
+            "selected": false,
+            "text": "인증·헤더",
+            "value": "credential|method_override|multiple_auth|cross_site|cookie_without_httponly"
+          },
+          {
+            "selected": false,
+            "text": "분석 제한",
+            "value": "invalid|encoded|unsupported|unread|stream|Truncated..true"
+          }
+        ],
+        "query": "전체 : .*, 점검 후보 : sensitive|traversal|sql_pattern|script_pattern|multiple_auth|method_override, 경로 탐색 : sensitive|traversal|admin, 입력 패턴 : sql_pattern|script_pattern|traversal, 인증·헤더 : credential|method_override|multiple_auth|cross_site|cookie_without_httponly, 분석 제한 : invalid|encoded|unsupported|unread|stream|Truncated..true",
+        "skipUrlSync": false,
+        "type": "custom"
       }
     ]
   },
   "time": {
-    "from": "now-1h",
+    "from": "now-24h",
     "to": "now"
   },
   "timepicker": {
