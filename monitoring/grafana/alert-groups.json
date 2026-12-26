@@ -1,0 +1,1011 @@
+[
+  {
+    "interval": 30,
+    "rules": [
+      {
+        "annotations": {
+          "summary": "수집 신호 3분 누락"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "absent_over_time(up{job=\"alloy\"}[3m]) or vector(0)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      0
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Error",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "system": "homelab"
+        },
+        "noDataState": "NoData",
+        "title": "수집 신호 3분 누락",
+        "uid": "home-heartbeat"
+      },
+      {
+        "annotations": {
+          "summary": "노드 메모리 사용률 85% 이상"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "100*(1-node_memory_MemAvailable_bytes/node_memory_MemTotal_bytes)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      84.99999
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Error",
+        "for": "10m",
+        "isPaused": false,
+        "labels": {
+          "system": "homelab"
+        },
+        "noDataState": "NoData",
+        "title": "노드 메모리 사용률 85% 이상",
+        "uid": "home-memory"
+      },
+      {
+        "annotations": {
+          "summary": "노드 디스크 사용률 80% 초과"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "100*(1-node_filesystem_avail_bytes{mountpoint=\"/\"}/node_filesystem_size_bytes{mountpoint=\"/\"})",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      80
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Error",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "system": "homelab"
+        },
+        "noDataState": "NoData",
+        "title": "노드 디스크 사용률 80% 초과",
+        "uid": "home-disk"
+      },
+      {
+        "annotations": {
+          "summary": "앱 준비 복제본 5분간 없음"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "(kube_deployment_status_replicas_available{namespace=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\"} == bool 0) * on(namespace,deployment) (kube_deployment_spec_replicas{namespace=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\"} > bool 0)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      0
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Error",
+        "for": "5m",
+        "isPaused": false,
+        "labels": {
+          "system": "homelab"
+        },
+        "noDataState": "NoData",
+        "title": "앱 준비 복제본 5분간 없음",
+        "uid": "home-unready"
+      },
+      {
+        "annotations": {
+          "summary": "컨테이너 재시작 10분에 3회 이상"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "increase(kube_pod_container_status_restarts_total{namespace=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\"}[10m])",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      2.99
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Error",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "system": "homelab"
+        },
+        "noDataState": "NoData",
+        "title": "컨테이너 재시작 10분에 3회 이상",
+        "uid": "home-restart"
+      },
+      {
+        "annotations": {
+          "summary": "컨테이너 메모리 부족 종료"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "(increase(kube_pod_container_status_restarts_total{namespace=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\"}[5m]) and on(namespace,pod,container) kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"} == 1) or vector(0)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      0
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Error",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "system": "homelab"
+        },
+        "noDataState": "NoData",
+        "title": "컨테이너 메모리 부족 종료",
+        "uid": "home-oom"
+      },
+      {
+        "annotations": {
+          "summary": "개별 수집 대상 연결 실패"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "expr": "1-up",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      0
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Error",
+        "for": "2m",
+        "isPaused": false,
+        "labels": {
+          "system": "homelab"
+        },
+        "noDataState": "NoData",
+        "title": "개별 수집 대상 연결 실패",
+        "uid": "home-target"
+      }
+    ],
+    "title": "k3s-health"
+  },
+  {
+    "interval": 60,
+    "rules": [
+      {
+        "annotations": {
+          "summary": "노드의 5분 평균 CPU 사용률이 30분간 85% 이상입니다. 정상 작업과 장기 과부하를 구분해 주세요."
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "100*(1-avg(rate(node_cpu_seconds_total{cluster=\"k3s\",mode=\"idle\"}[5m])))",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      85
+                    ],
+                    "type": "gte"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Error",
+        "for": "30m",
+        "isPaused": false,
+        "labels": {
+          "area": "infra",
+          "notify": "urgent",
+          "system": "homelab"
+        },
+        "noDataState": "NoData",
+        "title": "노드 CPU 85% 이상 30분",
+        "uid": "hl-cpu-busy"
+      },
+      {
+        "annotations": {
+          "summary": "내부 상태 확인을 포함해 Traefik 접근 기록이 10분 동안 없습니다. Traefik, Alloy, Loki를 확인하세요."
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-loki",
+            "model": {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "absent_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` [10m]) or vector(0)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "queryType": "instant",
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "instant",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      0
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Error",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "area": "infra",
+          "notify": "urgent",
+          "system": "homelab"
+        },
+        "noDataState": "NoData",
+        "title": "Traefik 접근 로그 10분 누락",
+        "uid": "hl-traefik-stopped"
+      },
+      {
+        "annotations": {
+          "summary": "10분 동안 한 IP에서 인증 경로 또는 자격증명 패턴이 있는 POST가 20건 이상입니다. 로그인 실패 횟수와는 다릅니다."
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-loki",
+            "model": {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "max(sum by (peer) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` | json method=\"RequestMethod\",peer=\"ClientHost\",path=\"PathClass\",body=\"RequestBody\" | __error__=\"\" | peer!=\"\" | method=\"POST\" | path=\"auth\" or body=\"credential\" | keep peer [10m]))) or vector(0)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "queryType": "instant",
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "instant",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      20
+                    ],
+                    "type": "gte"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Error",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "area": "infra",
+          "notify": "quiet",
+          "system": "homelab"
+        },
+        "noDataState": "OK",
+        "title": "동일 IP의 인증 요청 급증",
+        "uid": "hl-auth-burst"
+      },
+      {
+        "annotations": {
+          "summary": "최근 5분간 민감 경로나 의심 입력에 2xx 응답이 있었습니다. 정상 화면일 수 있으니 탐지 근거와 응답을 확인하세요."
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-loki",
+            "model": {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum(count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` | json status=\"DownstreamStatus\",path=\"PathClass\",query=\"QueryClass\",body=\"RequestBody\" | __error__=\"\" | status=~\"2..\" | path=~\"sensitive|traversal\" or query=~\"traversal|sql_pattern|script_pattern\" or body=~\"traversal|sql_pattern|script_pattern\" | keep job [5m])) or vector(0)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "queryType": "instant",
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "instant",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      0
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Error",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "area": "infra",
+          "notify": "quiet",
+          "system": "homelab"
+        },
+        "noDataState": "OK",
+        "title": "주의가 필요한 요청에 2xx 응답",
+        "uid": "hl-sensitive-2xx"
+      }
+    ],
+    "title": "home-observability"
+  },
+  {
+    "interval": 600,
+    "rules": [
+      {
+        "annotations": {
+          "summary": "기존 송신 이력이 있는 앱에서 최근 10분 동안 이전 7일에 없던 목적지를 사용했습니다. 수집 플랫폼과 출발 앱 미확인 건은 제외합니다."
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-loki",
+            "model": {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "count((sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\" | __error__=\"\" | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [10m])) unless on(source,dest) sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\" | __error__=\"\" | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))) and on(source) sum by (source) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\" | __error__=\"\" | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))) or vector(0)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "queryType": "instant",
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "instant",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      0
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Error",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "area": "infra",
+          "notify": "quiet",
+          "system": "homelab"
+        },
+        "noDataState": "OK",
+        "title": "앱의 새 외부 목적지",
+        "uid": "hl-egress-new"
+      }
+    ],
+    "title": "home-destinations"
+  }
+]
