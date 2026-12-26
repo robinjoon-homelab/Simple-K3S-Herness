@@ -14,4 +14,5 @@ configMapGenerator:
     namespace: monitoring
     files:
       - app_traces.py
+      - db_shape.py
       - nas-ca.crt
