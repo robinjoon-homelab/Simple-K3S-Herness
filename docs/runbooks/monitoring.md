@@ -20,40 +20,44 @@
 
 복구에 실패하면 전송 차단을 유지하고 이번에 만든 항목만 분리한다. 비공개 백업이나 직전 정상 커밋의 파일을 같은 대응표로 다시 복구한다. 폴더 권한, 규칙의 평가·일시정지 상태와 연락 지점, 정책까지 이전 상태와 대조한다. Git 변경만 되돌려도 UI에는 반영되지 않는다.
 
-## TrueNAS Custom App의 Loki 보관 정책 제안 (미적용)
+## TrueNAS Custom App의 Loki 보관 정책 복구
 
-NAS 인증 세션 만료로 운영 변경을 보류했다. 아래 기간은 목표이며 실제 보관 기간은 확인하지 않았다. Grafana 복구와 별도로 검토한다.
+2026-12-26 운영 담당자가 TrueNAS Custom App에 아래 보관 정책을 적용했다. 실행 중인 Loki 3.7.11에서 TSDB v13, 인덱스 주기 24시간과 아래 Compactor 설정을 확인했다. `/ready`와 `/loki/api/v1/labels`는 모두 HTTP 200을 반환했다. 이 확인은 보관 기한이 지난 데이터의 삭제 검증까지 포함하지 않는다.
 
-[수집 설정](../../infrastructure/monitoring/config.alloy)은 접근·보안·감사 로그의 분류를 `kind` 스트림 라벨로 보낸다. 2026-12-26 운영 담당자가 Grafana에서 `access`, `security`, `audit` 값을 확인했다.
+기본 보관 기간은 30일이다. 두 프록시의 접근·보안 로그와 앱 추적은 90일, 감사 로그는 180일 동안 보관한다. 여러 조건에 맞으면 우선순위가 높은 감사 규칙을 적용한다.
 
-보관 선택자는 스트림 라벨만 사용한다. 적용 전에 두 프록시의 `job`과 `kind` 조합, SMS 감사의 `event="sms_audit"`를 확인한다. 프록시 로그에 `kind`가 없으면 기본 30일로 분류된다. `job`만 선택하면 일반 운영 로그까지 90일이 된다.
-
-기존 파일시스템 저장소를 쓰는 단일 Loki의 설정 일부다. TrueNAS Custom App이 마운트하는 Loki 설정에서 기존 키와 합치고 작업 디렉터리는 쓰기 가능한 영구 볼륨으로 지정한다. 저장소가 다르면 삭제 요청 저장소도 그 구성에 맞춘다.
+복구할 때는 TrueNAS Custom App이 마운트하는 Loki 설정에 아래 항목을 병합한다. `retention_stream` 목록은 다섯 선택자를 모두 포함해 교체한다. `/loki/retention`은 쓰기 가능한 영구 볼륨에 둔다.
 
 ```yaml
 compactor:
-  working_directory: <persistent_compactor_directory>
-  compaction_interval: 10m
+  working_directory: /loki/retention
   retention_enabled: true
-  retention_delete_delay: 2h
   delete_request_store: filesystem
 limits_config:
-  retention_period: 720h  # 일반 30일
+  retention_period: 720h
   retention_stream:
     - selector: '{job=~"traefik|central-egress",kind=~"access|security"}'
       priority: 10
-      period: 2160h  # 접근과 보안 분류 90일
+      period: 2160h
+    - selector: '{job="app-traces"}'
+      priority: 10
+      period: 2160h
     - selector: '{job=~"argocd|postgresql|node-auth"}'
       priority: 20
-      period: 4320h  # 감사 180일
+      period: 4320h
     - selector: '{event="sms_audit"}'
       priority: 20
-      period: 4320h  # SMS 감사 180일
+      period: 4320h
+    - selector: '{kind="audit"}'
+      priority: 20
+      period: 4320h
 ```
+
+보관 선택자는 스트림 라벨만 사용한다. 2026-12-26 운영 담당자가 Grafana에서 [수집 설정](../../infrastructure/monitoring/config.alloy)의 `kind` 값으로 `access`, `security`, `audit`를 확인했다. 복구 후에는 두 프록시의 `job`과 `kind` 조합, 앱 추적과 감사 대상의 `job`, SMS 감사의 `event="sms_audit"`를 대조한다.
 
 [Grafana Loki 보관 문서](https://grafana.com/docs/loki/latest/operations/storage/retention/)를 기준으로 다음을 점검한다.
 
-1. TSDB 또는 BoltDB Shipper 단일 저장소의 인덱스 주기는 24시간이어야 한다. Compactor는 한 인스턴스만 실행하고 재시작 후에도 삭제 표시 파일을 보존한다. 예시의 압축 주기는 10분이다. 공식 문서의 기본 계산으로 보관 검사는 15분마다 실행하며 표시 후 청크 삭제까지 2시간 더 기다린다. 설치 버전의 실제 주기도 대조한다.
-2. 높은 우선순위가 먼저 적용된다. 테넌트별 스트림 설정이 있으면 전역 선택자가 무시될 수 있다. 조회 기간 제한도 감사 로그 180일 조회를 허용하는지 확인한다.
+1. TSDB v13과 인덱스 주기 24시간을 확인한다. Compactor는 한 인스턴스만 실행하고 재시작 후에도 삭제 표시 파일을 보존한다. 압축과 보관 검사 주기, 삭제 지연 시간은 복구 대상의 설정에서 확인한다.
+2. 테넌트별 스트림 설정이 있으면 전역 선택자가 무시될 수 있다. 조회 기간 제한도 감사 로그 180일 조회를 허용하는지 확인한다.
 3. 분류별 하루 저장량에 목표 일수를 곱해 합산하고 인덱스, 압축 작업, 삭제 지연과 스냅샷 공간을 더한다. 여유 디스크와 증가율을 감시한다. 보관 기간으로 디스크 사용량 상한을 보장할 수 없다.
-4. 변경 전에 기존 설정과 데이터를 백업한다. 설정을 저장하면 앱이 재시작될 수 있다. 적용 후에는 Compactor 오류와 새 스트림별 보관 경계를 확인한다. 기간 변경은 기존 수집분에 소급되지 않는다. 설정을 원복해도 삭제된 데이터는 백업에서 복구해야 한다.
+4. 변경 전에 기존 설정과 데이터를 백업한다. 설정을 저장하면 앱이 재시작될 수 있다. 적용 후에는 두 확인 경로의 HTTP 200 응답을 확인하고 Compactor 오류와 새 스트림별 보관 경계를 확인한다. 기간 변경은 기존 수집분에 소급되지 않는다. 설정을 원복해도 삭제된 데이터는 백업에서 복구해야 한다.
