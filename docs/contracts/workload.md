@@ -136,3 +136,16 @@ AI 에이전트는 구성 변경에 `release.py`를 사용하지 않고, 앱 CI�
 공유 CNPG Cluster, zot 레지스트리, Tailscale Operator·Connector, 공용 Traefik HTTPS 정책 같은 인프라 리소스는 `default` Project의 인프라 Application과 Root Application이 관리하며, 워크로드 Project에는 이 리소스의 생성 권한을 주지 않는다. `platform/defaults.json`은 모든 앱 values보다 먼저 병합되고 워크로드 계약에서는 덮어쓸 수 없다.
 
 CLI가 만드는 앱 Application은 자동 동기화에 prune과 self-heal을 켠다. 공용 Traefik 정책의 `traefik-policy` Application은 자동 동기화와 self-heal을 쓰되 prune은 끈다.
+
+## 앱 요청 추적 수집
+
+`monitoring`의 내부 Service `app-traces`가 여섯 앱 네임스페이스에서 OTLP/HTTP protobuf(`4318/v1/traces`, 무압축, 요청당 최대 1 MiB)를 받는다. 수신기는 원본을 디스크나 로그에 남기지 않는다. 기존 NAS CA와 `alloy-nas`를 참조하고 NAS Loki로만 전송한다. 전송 실패 시 503을 돌려주며 SDK 재시도 한도와 메모리 대기열을 넘으면 누락될 수 있다.
+
+Loki 레이블은 `job=app-traces`, `cluster=k3s`로 고정한다. 한 줄에 span 하나를 JSON으로 기록한다.
+
+- `TraceId`는 소문자 16진수 32자다. `SpanId`와 `ParentSpanId`는 16자이며 부모가 없으면 빈 문자열을 쓴다.
+- `StartedAt`은 UTC 기준 소수점 9자리 RFC 3339 시각이다. `StartMs`는 Unix 시각, `DurationMs`는 경과 시간이며 단위는 밀리초다. Loki 저장 시각과 호출 순서는 다를 수 있다.
+- `Service`와 `Pod`는 앱과 복제본을 식별한다. `SpanKind`는 SERVER, CLIENT, INTERNAL, PRODUCER, CONSUMER 중 하나다. `Status`는 OK, ERROR, UNSET 중 하나이며 HTTP 상태가 없으면 `HttpStatus`는 0이다.
+- `Operation`은 허용한 HTTP 메서드, DB 작업 또는 종류다. `DbOperation`은 DB 호출에만 쓰며 알 수 없는 작업은 DB로 표시한다. `Peer`는 허용한 호스트만 남긴다. 나머지 HTTP 클라이언트와 DB 대상은 각각 external과 database로 표시한다. 대상 목록은 [수신기](../../infrastructure/monitoring/app_traces.py)에서 관리한다.
+
+SQL, 테이블명, 원래 span 이름, 경로, 헤더, 본문, 예외, 상태 메시지와 임의 속성은 저장하지 않는다. 수신기 로그에는 앱별 누적 건수와 고정 오류 문구만 남긴다.

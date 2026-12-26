@@ -62,3 +62,7 @@
 - Actions 실행 기록의 actor가 요청한 GitHub 사용자이므로 변경 이력을 GitHub에서 추적한다.
 
 서버의 빌드·배포와 동작 점검은 [배포 요청 API 운영 절차](../runbooks/deploy-api.md)를, 지난 확인 결과는 [검증 기록](../records/deploy-api.md)을 본다.
+
+## 요청 추적
+
+공통 Chart가 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`를 설정하면 FastAPI와 GitHub 전용 httpx 클라이언트가 W3C Trace Context를 이어받는다. 백그라운드에서 span을 일괄 전송하고 FastAPI의 개별 송수신 이벤트는 생략한다. 인증·오류 처리와 프록시 설정은 그대로 유지한다. 공개 `GET /v1/schema`는 GitHub에서 스키마를 읽으므로 인증 정보 없이 서버와 클라이언트의 연결을 검증할 수 있다.
