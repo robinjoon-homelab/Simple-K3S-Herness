@@ -66,3 +66,18 @@ HTTP는 301 또는 308로 같은 HTTPS 경로에 전환돼야 한다. HTTPS는 �
    curl --noproxy '*' --silent --show-error --output /dev/null \
      --write-out '%{http_code}\n' "https://${host}/argocd/"
    ```
+
+## 인프라 로그 확인
+
+Traefik은 HTTP(S) 요청을 처리한 뒤 상태 코드나 라우팅 성공 여부로 거르지 않고 JSON 한 줄을 남긴다. 경로, 쿼리, 헤더와 본문은 접근 로그에 넣지 않는다. 경로별 공격 유형은 판별할 수 없다. TLS 협상 단계에서 끝난 연결도 HTTP 요청 수에 포함되지 않는다.
+
+Grafana에서 Loki를 선택하고 다음 식으로 상태별 건수를 확인한다. 원문을 열지 않고 HTTP 리다이렉트와 HTTPS 요청 전후를 비교할 수 있다.
+
+```logql
+sum by (DownstreamStatus) (count_over_time({job="traefik"} | json | kind="access" [5m]))
+```
+
+- Alloy는 두 대상의 로그를 일반 앱과 별도로 처리한다. `kube-system`의 `traefik`과 `central-egress`의 `egress-proxy`에 각각 한 포트만 선택한다. 두 네임스페이스에만 추가한 RoleBinding은 해당 네임스페이스의 모든 Pod와 로그를 읽을 수 있으므로 실제 대상은 [수집 설정](../../infrastructure/monitoring/config.alloy)에서 제한한다.
+- 인덱스 라벨은 `cluster`, `namespace`, `pod`, `container`, `job`, `service`다. `job`과 `service`는 각각 같은 값인 `traefik` 또는 `central-egress`를 쓴다. 167시간 59분이 지난 로그는 제외한다. 일반 로그는 `kind=general`과 허용한 수준·사건 분류인 `level`, `event`만 남긴다.
+- 두 대상의 `kind=access`에는 `RequestMethod`, `RequestHost`, `DownstreamStatus`가 있다. 알 수 없는 방식은 `OTHER`, 코드가 없는 프록시 요청은 0이다. 공통 프록시는 지연이 있을 때 `DurationMs`를 남긴다.
+- Traefik은 `OriginStatus`, `RequestContentSize`, `DownstreamContentSize`(바이트), `Duration`(나노초), `RouterName`, `ServiceName`, `RequestProtocol`, `EntryPointName`, `ClientHost`도 남긴다. 원본 `ClientAddr`에서 포트를 제거한 연결 상대 주소만 JSON에 쓴다. 전달 헤더를 쓰지 않으며 NAT가 있으면 중간 장비 주소일 수 있다. 미일치 라우트의 라우터와 서비스는 빈 문자열이며 원본 응답 코드가 없으면 0이다.
