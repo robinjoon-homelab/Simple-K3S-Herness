@@ -21,8 +21,12 @@ metadata:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   valuesContent: |-
+    service:
+      spec:
+        externalTrafficPolicy: Local
     logs:
       access:
+        addInternals: true
         enabled: true
         format: json
         fields:

@@ -71,7 +71,7 @@ class TraefikPolicyTest(unittest.TestCase):
                   "DownstreamStatus DownstreamContentSize OriginStatus Duration RouterName "
                   "ServiceName entryPointName").split()
         self.assertEqual(self.values["logs"]["access"], {
-            "enabled": True, "format": "json",
+            "enabled": True, "format": "json", "addInternals": True,
             "fields": {
                 "general": {"defaultmode": "drop", "names": dict.fromkeys(fields, "keep")},
                 "headers": {"defaultmode": "drop"},
@@ -111,7 +111,8 @@ class TraefikPolicyTest(unittest.TestCase):
     def test_override_preserves_k3s_chart_image_providers_and_other_ports(self):
         # A narrow values overlay must not replace packaged arguments or providers.
         self.assertEqual(set(self.config["spec"]), {"valuesContent"})
-        self.assertEqual(set(self.values), {"ports", "logs"})
+        self.assertEqual(set(self.values), {"ports", "logs", "service"})
+        self.assertEqual(self.values["service"], {"spec": {"externalTrafficPolicy": "Local"}})
         self.assertEqual(set(self.values["logs"]), {"access"})
         self.assertEqual(set(self.values["ports"]), {"web", "websecure"})
         self.assertEqual(set(self.values["ports"]["web"]), {"http"})
@@ -130,10 +131,19 @@ class TraefikPolicyTest(unittest.TestCase):
                  "--values", str(values_path), "--show-only", "templates/deployment.yaml"],
                 capture_output=True, text=True, check=True,
             )
+            service = subprocess.run(
+                ["helm", "template", "traefik", str(chart), "--namespace", "kube-system",
+                 "--values", str(values_path), "--show-only", "templates/service.yaml"],
+                capture_output=True, text=True, check=True,
+            )
+        external, = parse_yaml_documents(service.stdout)
+        self.assertEqual(external["spec"]["type"], "LoadBalancer")
+        self.assertEqual(external["spec"]["externalTrafficPolicy"], "Local")
+        self.assertCountEqual([p["port"] for p in external["spec"]["ports"]], [80, 443])
         deployment, = parse_yaml_documents(result.stdout)
         args = deployment["spec"]["template"]["spec"]["containers"][0]["args"]
         access = [a for a in args if a.startswith("--accesslog")]
-        for arg in ("--accesslog=true", "--accesslog.format=json", "--accesslog.fields.defaultmode=drop",
+        for arg in ("--accesslog.addinternals", "--accesslog=true", "--accesslog.format=json", "--accesslog.fields.defaultmode=drop",
                     "--accesslog.fields.headers.defaultmode=drop"):
             self.assertIn(arg, access)
         names = self.values["logs"]["access"]["fields"]["general"]["names"]

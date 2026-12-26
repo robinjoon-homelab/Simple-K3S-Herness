@@ -67,9 +67,15 @@ HTTP는 301 또는 308로 같은 HTTPS 경로에 전환돼야 한다. HTTPS는 �
      --write-out '%{http_code}\n' "https://${host}/argocd/"
    ```
 
+## 외부 요청 출발지 확인
+
+Traefik의 외부 LoadBalancer Service는 `externalTrafficPolicy: Local`로 노드에서 출발지 주소가 바뀌는 것을 막는다. 이 노드에 준비된 Traefik Pod가 없으면 외부 요청도 실패한다. 노드를 추가할 때는 각 수신 노드의 로컬 엔드포인트와 ServiceLB 준비 상태를 확인한다. 외부 NAT를 거치는 경우 [K3s ServiceLB 주의 사항](https://docs.k3s.io/networking/networking-services#usage)에 따라 `node-external-ip`를 설정하지 않는다.
+
+배포 뒤 LAN에서 HTTP와 HTTPS 요청을 보내고 상태 코드와 HSTS를 확인한다. 요청을 보낸 장비의 연결 주소와 Traefik `ClientAddr`에서 포트를 뺀 주소를 대조한다. 주소 자체를 보고서에 남기지 않는다. 두 값이 다르면 NAT와 Service 정책을 확인한다. 전달 헤더를 임의로 신뢰하지 않는다.
+
 ## 인프라 로그 확인
 
-Traefik은 HTTP(S) 요청을 처리한 뒤 상태 코드나 라우팅 성공 여부로 거르지 않고 JSON 한 줄을 남긴다. 경로, 쿼리, 헤더와 본문은 접근 로그에 넣지 않는다. 경로별 공격 유형은 판별할 수 없다. TLS 협상 단계에서 끝난 연결도 HTTP 요청 수에 포함되지 않는다.
+Traefik은 HTTP(S) 요청을 처리한 뒤 상태 코드나 라우팅 성공 여부로 거르지 않고 JSON 한 줄을 남긴다. HTTP 리다이렉트도 내부 라우터를 거치므로 `addInternals`를 켠다. 경로, 쿼리, 헤더와 본문은 접근 로그에 넣지 않는다. 경로별 공격 유형은 판별할 수 없다. TLS 협상 단계에서 끝난 연결도 HTTP 요청 수에 포함되지 않는다.
 
 Grafana에서 Loki를 선택하고 다음 식으로 상태별 건수를 확인한다. 원문을 열지 않고 HTTP 리다이렉트와 HTTPS 요청 전후를 비교할 수 있다.
 
