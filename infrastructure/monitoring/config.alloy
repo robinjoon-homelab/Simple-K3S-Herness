@@ -595,8 +595,8 @@ loki.process "infra" {
 
 		stage.template {
 			source = "apps"
-			// 대상에는 DNS 이름과 IP만 있다. 다른 문자는 허용하지 않는다.
-			template = string.replace(string.format("%v", discovery.relabel.source_apps.output), "=", ":")
+			// %v는 대상 사이를 공백으로 구분한다. IP와 DNS 이름만 남긴 뒤 JSON으로 변환한다.
+			template = string.replace(string.replace(string.format("%v", discovery.relabel.source_apps.output), "=", ":"), "} {", "},{")
 		}
 	}
 
