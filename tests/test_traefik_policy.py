@@ -1,5 +1,6 @@
 """Offline policy checks; opt into real-chart rendering with TRAEFIK_POLICY_TEST_CHART."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -111,7 +112,9 @@ class TraefikPolicyTest(unittest.TestCase):
     def test_override_preserves_k3s_chart_image_providers_and_other_ports(self):
         # A narrow values overlay must not replace packaged arguments or providers.
         self.assertEqual(set(self.config["spec"]), {"valuesContent"})
-        self.assertEqual(set(self.values), {"ports", "logs", "service", "experimental", "providers"})
+        self.assertEqual(set(self.values), {"ports", "logs", "service", "experimental", "providers", "deployment"})
+        self.assertEqual(set(self.values["deployment"]), {"podAnnotations"})
+        self.assertEqual(set(self.values["deployment"]["podAnnotations"]), {"checksum/observer"})
         self.assertEqual(self.values["service"], {"spec": {"externalTrafficPolicy": "Local"}})
         self.assertEqual(set(self.values["logs"]), {"access"})
         self.assertEqual(set(self.values["ports"]), {"web", "websecure"})
@@ -155,6 +158,9 @@ class TraefikPolicyTest(unittest.TestCase):
         self.assertEqual(external["spec"]["externalTrafficPolicy"], "Local")
         self.assertCountEqual([p["port"] for p in external["spec"]["ports"]], [80, 443])
         deployment, = parse_yaml_documents(result.stdout)
+        code = self.values["experimental"]["localPlugins"]["observe"]["source"]["observe.go"]
+        self.assertEqual(deployment["spec"]["template"]["metadata"]["annotations"]["checksum/observer"],
+                         hashlib.sha256(code.encode()).hexdigest())
         args = deployment["spec"]["template"]["spec"]["containers"][0]["args"]
         access = [a for a in args if a.startswith("--accesslog")]
         for arg in ("--accesslog.addinternals", "--accesslog=true", "--accesslog.format=json", "--accesslog.fields.defaultmode=drop",
