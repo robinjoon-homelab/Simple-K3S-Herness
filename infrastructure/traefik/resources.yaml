@@ -21,6 +21,28 @@ metadata:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   valuesContent: |-
+    logs:
+      access:
+        enabled: true
+        format: json
+        fields:
+          general:
+            defaultmode: drop
+            names:
+              ClientAddr: keep
+              RequestMethod: keep
+              RequestHost: keep
+              RequestProtocol: keep
+              RequestContentSize: keep
+              DownstreamStatus: keep
+              DownstreamContentSize: keep
+              OriginStatus: keep
+              Duration: keep
+              RouterName: keep
+              ServiceName: keep
+              entryPointName: keep
+          headers:
+            defaultmode: drop
     ports:
       web:
         http:

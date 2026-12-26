@@ -208,3 +208,127 @@ loki.write "nas" {
 		}
 	}
 }
+
+discovery.relabel "infra_logs" {
+	targets = discovery.relabel.running.output
+	// 한 컨테이너의 여러 포트 중 하나만 선택한다.
+	rule {
+		source_labels = ["namespace", "__meta_kubernetes_pod_label_app_kubernetes_io_name", "container", "__meta_kubernetes_pod_container_port_name", "__meta_kubernetes_pod_controller_kind"]
+		regex         = "central-egress;egress-proxy;gateway;connect;ReplicaSet|kube-system;traefik;traefik;metrics;ReplicaSet"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["namespace"]
+		regex         = "central-egress"
+		target_label  = "service"
+		replacement   = "central-egress"
+	}
+
+	rule {
+		source_labels = ["namespace"]
+		regex         = "kube-system"
+		target_label  = "service"
+		replacement   = "traefik"
+	}
+
+	rule {
+		source_labels = ["service"]
+		target_label  = "job"
+	}
+}
+
+loki.source.kubernetes "infra" {
+	targets    = discovery.relabel.infra_logs.output
+	forward_to = [loki.process.infra.receiver]
+}
+
+loki.process "infra" {
+	stage.drop {
+		older_than          = "167h59m"
+		drop_counter_reason = "expired"
+	}
+
+	stage.match {
+		selector = `{job="traefik"}`
+
+		stage.json {
+			expressions = {
+				method   = "RequestMethod", host         = "RequestHost", code    = "DownstreamStatus",
+				origin   = "OriginStatus", duration      = "Duration", sent       = "DownstreamContentSize",
+				received = "RequestContentSize", router  = "RouterName", backend  = "ServiceName",
+				protocol = "RequestProtocol", entrypoint = "entryPointName", peer = "ClientAddr",
+			}
+		}
+
+		stage.regex {
+			source     = "peer"
+			expression = `^\[?(?P<client>[a-fA-F0-9:.]+)\]?:[0-9]+$`
+		}
+	}
+
+	stage.match {
+		selector = `{job="central-egress"}`
+
+		stage.regex {
+			expression = `\bhttp.method=(?P<method>\S+)\s+http.host=(?P<host>\S+)\s+http.version=\S+`
+		}
+
+		stage.regex {
+			expression = `\bhttp.status=(?P<code>[0-9]{3})\b`
+		}
+
+		stage.regex {
+			expression = `\bduration=(?P<ms>[0-9]+(?:\.[0-9]+)?)ms\b`
+		}
+	}
+
+	stage.regex {
+		expression = `(?i)\b(?P<severity>info?|warn|wrn|err(?:or)?|debug|fatal)\b`
+	}
+
+	stage.regex {
+		expression = `(?i)\b(?P<event>loaded config|failed to reload|starting provider|configuration|certificate|timeout|connection refused|shutdown|retry|tls|error)\b`
+	}
+	// 템플릿 오류 시에도 원문을 전달하지 않는다.
+	stage.replace {
+		expression = `(?s)^(.*)$`
+		replace    = `{"kind":"general","level":"unknown","event":"parse_error"}`
+	}
+
+	stage.template {
+		source   = "record"
+		template = `{{- if or .code .method .peer -}}
+{{- $method := regexFind "^(GET|POST|PUT|DELETE|HEAD|OPTIONS|PATCH|CONNECT|TRACE|PROPFIND|REPORT)$" (.method | default "") | default "OTHER" -}}
+{{- $host := regexFind "^[a-zA-Z0-9.-]{1,253}$" (.host | default "") -}}
+{{- if regexMatch "(?i)([a-z0-9_-]{40,}|github_pat_|gh[pousr]_|sk-|eyJ[a-z0-9_-]+[.])" $host }}{{ $host = "" }}{{ end -}}
+{{- if and (eq .job "central-egress") (regexMatch "^[0-9.]+$" $host) }}{{ $host = "" }}{{ end -}}
+{{- $out := dict "kind" "access" "RequestMethod" $method "RequestHost" $host "DownstreamStatus" (.code | default 0 | int) -}}
+{{- if eq .job "traefik" -}}
+{{- $_ := set $out "OriginStatus" (.origin | int) -}}
+{{- $_ := set $out "Duration" (.duration | int64) -}}
+{{- $_ := set $out "RequestContentSize" (.received | int64) -}}
+{{- $_ := set $out "DownstreamContentSize" (.sent | int64) -}}
+{{- $_ := set $out "RouterName" (regexFind "^[A-Za-z0-9_.@-]+$" (.router | default "")) -}}
+{{- $_ := set $out "ServiceName" (regexFind "^[A-Za-z0-9_.@-]+$" (.backend | default "")) -}}
+{{- $_ := set $out "RequestProtocol" (regexFind "^HTTP/[0-9.]+$" (.protocol | default "")) -}}
+{{- $_ := set $out "EntryPointName" (regexFind "^[A-Za-z0-9_-]+$" (.entrypoint | default "")) -}}
+{{- $_ := set $out "ClientHost" (.client | default "") -}}
+{{- else if .ms -}}
+{{- $_ := set $out "DurationMs" (.ms | float64) -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- else -}}
+{"kind":"general","level":"{{ .severity | default "unknown" | upper }}","event":"{{ .event | default "other" | lower }}"}
+{{- end -}}`
+	}
+
+	stage.output {
+		source = "record"
+	}
+
+	stage.label_keep {
+		values = ["namespace", "pod", "container", "service", "job"]
+	}
+	forward_to = [loki.write.nas.receiver]
+}

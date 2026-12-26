@@ -60,3 +60,24 @@ class MonitoringTest(unittest.TestCase):
         self.assertIn("__meta_kubernetes_namespace_label_simple_k3s_harness_dev_workload", CONFIG)
         self.assertIn("storage-system|central-egress|egress-proxy-canary", CONFIG)
         self.assertIn('"keepequal"', CONFIG)
+
+    @unittest.skipUnless(shutil.which("helm"), "helm CLI is required")
+    def test_infra_readers_are_namespaced_and_select_one_port(self):
+        resources = parse_yaml_documents((MONITORING / "alloy.yaml").read_text())
+        bindings = [r for r in resources if r["kind"] == "RoleBinding"]
+        self.assertCountEqual([r["metadata"]["namespace"] for r in bindings],
+                              ["central-egress", "kube-system"])
+        for r in bindings:
+            self.assertEqual(r["roleRef"]["name"], "monitoring-log-reader")
+            self.assertEqual(r["subjects"], [
+                {"kind": "ServiceAccount", "name": "alloy", "namespace": "monitoring"}
+            ])
+        infra = CONFIG.split('discovery.relabel "infra_logs"', 1)[1]
+        self.assertIn('central-egress;egress-proxy;gateway;connect;ReplicaSet|'
+                      'kube-system;traefik;traefik;metrics;ReplicaSet', infra)
+        self.assertIn("forward_to = [loki.process.infra.receiver]", infra)
+        self.assertIn('values = ["namespace", "pod", "container", "service", "job"]', infra)
+        self.assertIn('peer = "ClientAddr"', infra)
+        self.assertNotIn('peer = "ClientHost"', infra)
+        self.assertIn('source = "record"', infra)
+        self.assertRegex(infra, r'older_than\s*=\s*"167h59m"')
