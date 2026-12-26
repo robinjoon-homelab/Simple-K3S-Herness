@@ -33,7 +33,7 @@ class MonitoringTest(unittest.TestCase):
                      "X-Private: dummy", "headers={}", "password=dummy"):
             self.assertRegex(line, pattern)
         self.assertNotRegex("GET /health 200", pattern)
-        self.assertIn('values = ["namespace", "pod", "container", "service", "job"]', CONFIG)
+        self.assertIn('values = ["namespace", "pod", "container", "service", "job", "kind"]', CONFIG)
 
     @unittest.skipUnless(shutil.which("helm"), "helm CLI is required")
     def test_log_access_is_namespaced(self):
@@ -66,7 +66,7 @@ class MonitoringTest(unittest.TestCase):
         resources = parse_yaml_documents((MONITORING / "alloy.yaml").read_text())
         bindings = [r for r in resources if r["kind"] == "RoleBinding"]
         self.assertCountEqual([r["metadata"]["namespace"] for r in bindings],
-                              ["central-egress", "kube-system"])
+                              ["central-egress", "kube-system", "argocd", "database-system"])
         for r in bindings:
             self.assertEqual(r["roleRef"]["name"], "monitoring-log-reader")
             self.assertEqual(r["subjects"], [
@@ -76,8 +76,27 @@ class MonitoringTest(unittest.TestCase):
         self.assertIn('central-egress;egress-proxy;gateway;connect;ReplicaSet|'
                       'kube-system;traefik;traefik;metrics;ReplicaSet', infra)
         self.assertIn("forward_to = [loki.process.infra.receiver]", infra)
-        self.assertIn('values = ["namespace", "pod", "container", "service", "job"]', infra)
+        self.assertIn('values = ["namespace", "pod", "container", "service", "job", "kind"]', infra)
         self.assertRegex(infra, r'peer\s*=\s*"ClientAddr"')
         self.assertNotRegex(infra, r'peer\s*=\s*"ClientHost"')
         self.assertIn('source = "record"', infra)
         self.assertRegex(infra, r'older_than\s*=\s*"167h59m"')
+
+    @unittest.skipUnless(shutil.which("helm"), "helm CLI is required")
+    def test_journal_is_read_only_and_db_labels_are_limited(self):
+        resources = parse_yaml_documents((MONITORING / "alloy.yaml").read_text())
+        deployment, = [r for r in resources if r["kind"] == "Deployment"]
+        spec = deployment["spec"]["template"]["spec"]
+        self.assertEqual(spec["securityContext"]["runAsUser"], 65534)
+        self.assertEqual(spec["securityContext"]["supplementalGroups"], [999])
+        self.assertEqual([v["hostPath"] for v in spec["volumes"] if "hostPath" in v],
+                         [{"path": "/var/log/journal", "type": "Directory"}])
+        journal, = [m for m in spec["containers"][0]["volumeMounts"] if m["name"] == "journal"]
+        self.assertTrue(journal["readOnly"])
+        self.assertEqual(journal["recursiveReadOnly"], "Enabled")
+        self.assertIn('"__journal__comm"', CONFIG)
+        self.assertIn('"sshd(-session|-auth)?|sudo"', CONFIG)
+        self.assertIn("loki.relabel.node_auth.rules", CONFIG)
+        self.assertIn("record_kind>access|security|audit|general", CONFIG)
+        self.assertIn('"up|cnpg_backends_(waiting_)?total"', CONFIG)
+        self.assertIn('"__name__|job|instance|datname|state|series|namespace|pod|container|service"', CONFIG)

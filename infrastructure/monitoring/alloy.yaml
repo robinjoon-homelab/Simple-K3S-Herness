@@ -69,6 +69,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 65534
         fsGroup: 65534
+        supplementalGroups: [999]
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: alloy
@@ -81,10 +82,13 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           volumeMounts:
+            - {name: journal, mountPath: /var/log/journal, readOnly: true, recursiveReadOnly: Enabled}
             - {name: config, mountPath: /etc/alloy, readOnly: true}
             - {name: auth, mountPath: /etc/nas, readOnly: true}
             - {name: data, mountPath: /data}
       volumes:
+        - name: journal
+          hostPath: {path: /var/log/journal, type: Directory}
         - name: config
           configMap: {name: alloy-config}
         - name: auth
@@ -114,6 +118,34 @@ kind: RoleBinding
 metadata:
   name: monitoring-infra-log-reader
   namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: monitoring-log-reader
+subjects:
+  - kind: ServiceAccount
+    name: alloy
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: monitoring-infra-log-reader
+  namespace: argocd
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: monitoring-log-reader
+subjects:
+  - kind: ServiceAccount
+    name: alloy
+    namespace: monitoring
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: monitoring-infra-log-reader
+  namespace: database-system
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole

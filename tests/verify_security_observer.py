@@ -124,6 +124,7 @@ def check(directory):
     (directory / "synthetic").write_text(lines)
     config = (ROOT / "infrastructure/monitoring/config.alloy").read_text()
     process = config[config.index('loki.process "infra"'):].replace("loki.write.nas.receiver", "loki.echo.test.receiver")
+    process = process.replace("discovery.relabel.source_apps.output", "[]")
     (directory / "test.alloy").write_text(process + '''
 loki.echo "test" {}
 loki.source.file "test" {
@@ -138,6 +139,10 @@ loki.source.file "test" {
     proc.terminate()
     output = proc.communicate(timeout=8)[0]
     assert "FAKE" not in output
+    labels = [json.loads(m) for m in re.findall(r' labels=(".*?") entry=', output)]
+    assert sum('kind="security"' in x for x in labels) == 5
+    assert sum('kind="access"' in x for x in labels) == 6
+    assert all("TraceId" not in x and "ClientHost" not in x for x in labels)
     entries = [json.loads(json.loads(m)) for m in re.findall(r' entry=(".*?") entry_timestamp=', output)]
     access = [e for e in entries if e["kind"] == "access"]
     events = [e for e in entries if e["kind"] == "security"]
