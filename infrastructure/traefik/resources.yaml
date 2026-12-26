@@ -21,6 +21,9 @@ metadata:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   valuesContent: |-
+    deployment:
+      podAnnotations:
+        checksum/observer: '{{ index .Values.experimental.localPlugins.observe.source "observe.go" | sha256sum }}'
     experimental:
       abortOnPluginFailure: true
       localPlugins:
@@ -91,6 +94,7 @@ spec:
               }
               type response struct {
                   http.ResponseWriter
+                  size int64
                   status int
                   buf    *sample
               }
@@ -108,6 +112,7 @@ spec:
                       w.status = 200
                   }
                   n, err := w.ResponseWriter.Write(p)
+                  w.size += int64(n)
                   w.buf.Write(p[:n])
                   return n, err
               }
@@ -115,7 +120,7 @@ spec:
               var domain = regexp.MustCompile("^[a-zA-Z0-9.-]{1,253}$")
               var hidden = regexp.MustCompile("(?i)[a-z0-9_-]{40,}|github_pat_|gh[pousr]_|sk-|eyJ[a-z0-9_-]+[.]")
               var method = regexp.MustCompile("^(GET|POST|PUT|DELETE|HEAD|OPTIONS|PATCH|CONNECT|TRACE|PROPFIND|REPORT)$")
-              var word = regexp.MustCompile("^(api|v[1-9]|actuator|health|metrics|prometheus|login|logout|auth|oauth|oauth2|admin|wp-admin|wp-login[.]php|manager|dashboard|console|config|debug|graphql|swagger|swagger-ui|index[.]html|robots[.]txt|favicon[.]ico|[.]well-known|[.]env|[.]git|etc|passwd|backup|static|assets|users|search|token|callback|register|password|reset)$")
+              var word = regexp.MustCompile("^(api|v[1-9]|actuator|health|metrics|prometheus|login|logout|auth|oauth|oauth2|admin|wp-admin|wp-login[.]php|manager|dashboard|console|config|debug|graphql|swagger|swagger-ui|index[.]html|robots[.]txt|favicon[.]ico|[.]well-known|[.]env|[.]git|etc|passwd|backup|static|assets|users|search|token|callback|register|password|reset|healthz|ready|readyz|livez|status|argocd|applications|docs|openapi[.]json|sitemap[.]xml|security[.]txt|manifest[.]json|signin|signup|wp-content|wp-includes|xmlrpc[.]php|phpmyadmin|server-status)$")
               var sql = regexp.MustCompile("(?i)union[[:space:]]+select|sleep[(]|information_schema")
               var script = regexp.MustCompile("(?i)<script|javascript:|onerror=")
               var credential = regexp.MustCompile("(?i)password|passwd|secret|access.token|api.key|authorization|bearer |private key")
@@ -141,30 +146,146 @@ spec:
                   }
                   return v
               }
-              func pathFields(s string) (string, string) {
-                  s = strings.ToLower(limit(s))
-                  class := "other"
+              var number = regexp.MustCompile("^[0-9]+$")
+              var uuid = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+              var extension = regexp.MustCompile("[.](sql[.]gz|tar[.]gz|bak|old|orig|backup|sql|dump|zip|gz|tgz|tar|7z|rar|php|jsp|asp|aspx|json|xml|yaml|yml|txt|html|js|css|map|png|jpg|svg|pdf|log|conf|ini)$")
+              var backupExt = regexp.MustCompile("[.](bak|old|orig|backup|sql|sql[.]gz|dump)$")
+              var envVariant = regexp.MustCompile("^[.]env[.](local|backup|bak|old|production|development|staging|test|dev|prod|example)$")
+              var backupName = regexp.MustCompile("^backup([.](sql[.]gz|tar[.]gz|sql|zip|bak|gz|tgz|tar|7z|rar|dump))?$")
+
+              func shape(v, prev string) string {
                   switch {
-                  case strings.Contains(s, "../") || strings.Contains(s, "..\\"):
-                      class = "traversal"
-                  case strings.Contains(s, "/.env") || strings.Contains(s, "/.git") || strings.Contains(s, "/etc/passwd") || strings.Contains(s, "/backup"):
-                      class = "sensitive"
-                  case strings.Contains(s, "/admin") || strings.Contains(s, "/wp-admin") || strings.Contains(s, "/console") || strings.Contains(s, "/manager"):
-                      class = "admin"
-                  case strings.Contains(s, "/health"):
-                      class = "health"
-                  case strings.Contains(s, "/login") || strings.Contains(s, "/auth") || strings.Contains(s, "/oauth") || strings.Contains(s, "/wp-login"):
-                      class = "auth"
-                  case strings.Contains(s, "/api"):
-                      class = "api"
+                  case v == "" || word.MatchString(v) || envVariant.MatchString(v) || backupName.MatchString(v):
+                      return v
+                  case prev == ".git" && v == "head":
+                      return "HEAD"
+                  case number.MatchString(v):
+                      return ":number"
+                  case uuid.MatchString(v):
+                      return ":uuid"
                   }
-                  segments := strings.SplitN(s, "/", 13)
+                  prefix := ""
+                  if strings.HasPrefix(v, "backup") {
+                      prefix = "backup"
+                  } else if strings.HasPrefix(v, ".env") {
+                      prefix = ".env"
+                  }
+                  if ext := extension.FindString(v); ext != "" {
+                      return prefix + ":file" + ext
+                  }
+                  return prefix + ":unknown"
+              }
+
+              // 짧은 일반 경로보다 구체적인 파일 신호를 우선하고, 같은 우선순위에서는 첫 일치를 남긴다.
+              func pathFields(s string) (string, string, string, int) {
+                  segments := strings.Split(strings.ToLower(limit(s)), "/")
+                  class, rule, pos, rank := "other", "none", 0, 0
+                  prev := ""
                   for i, v := range segments {
-                      if v != "" && !word.MatchString(v) {
-                          segments[i] = ":masked"
+                      c, k, n := "", "", 0
+                      switch {
+                      case v == ".." || strings.HasPrefix(v, "..\\"):
+                          c, k, n = "traversal", "traversal", 6
+                      case prev == ".git" && v == "head":
+                          c, k, n = "sensitive", "git_head", 5
+                      case prev == ".git" && v == "config":
+                          c, k, n = "sensitive", "git_config", 5
+                      case v == ".git":
+                          c, k, n = "sensitive", "git_path", 4
+                      case v == ".env":
+                          c, k, n = "sensitive", "env_file", 4
+                      case envVariant.MatchString(v):
+                          c, k, n = "sensitive", "env_variant", 4
+                      case strings.HasPrefix(v, ".env"):
+                          c, k, n = "sensitive", "env_prefix", 4
+                          if strings.HasPrefix(v, ".environment") {
+                              c, n = "other", 1
+                          }
+                      case prev == "etc" && v == "passwd":
+                          c, k, n = "sensitive", "system_passwd", 5
+                      case backupName.MatchString(v):
+                          c, k, n = "sensitive", "backup_name", 4
+                      case strings.HasPrefix(v, "backup"):
+                          c, k, n = "sensitive", "backup_prefix", 4
+                          if !strings.ContainsAny(v[6:], ".-_0123456789") {
+                              c, n = "other", 1
+                          }
+                      case backupExt.MatchString(v):
+                          c, k, n = "sensitive", "backup_extension", 4
+                      case v == "admin" || v == "wp-admin" || v == "manager" || v == "console":
+                          c, k, n = "admin", "admin", 3
+                      case v == "login" || v == "logout" || v == "auth" || v == "oauth" || v == "oauth2" || v == "wp-login.php":
+                          c, k, n = "auth", "auth", 2
+                      case v == "health":
+                          c, k, n = "health", "health", 2
+                      case v == "api":
+                          c, k, n = "api", "api", 1
+                      }
+                      if n > rank {
+                          class, rule, pos, rank = c, k, i, n
+                      }
+                      if i <= 12 {
+                          segments[i] = shape(v, prev)
+                      }
+                      prev = v
+                  }
+                  if len(segments) > 13 {
+                      segments = segments[:13]
+                  }
+                  return class, strings.Join(segments, "/"), rule, pos
+              }
+
+              func redirect(r *http.Request, status int, host, location string) string {
+                  switch status {
+                  case 301, 302, 303, 307, 308:
+                  default:
+                      return "none"
+                  }
+                  if location == "" || len(location) > 4096 {
+                      return "missing"
+                  }
+                  target, err := url.Parse(location)
+                  if err != nil {
+                      return "missing"
+                  }
+                  if target.Host != "" && !strings.EqualFold(target.Hostname(), host) {
+                      return "external"
+                  }
+                  if target.Scheme == "https" && target.Host != "" && r.TLS == nil && target.Path == r.URL.Path {
+                      return "https_upgrade"
+                  }
+                  if target.Scheme != "" && target.Scheme != "https" && target.Scheme != "http" {
+                      return "external"
+                  }
+                  for _, v := range strings.Split(strings.ToLower(target.Path), "/") {
+                      if v == "login" || v == "signin" || v == "wp-login.php" {
+                          return "login"
                       }
                   }
-                  return class, strings.Join(segments, "/")
+                  return "local"
+              }
+
+              func contentClass(value string) string {
+                  t := strings.TrimSpace(strings.ToLower(strings.SplitN(limit(value), ";", 2)[0]))
+                  switch {
+                  case t == "":
+                      return "unknown"
+                  case t == "text/html":
+                      return "html"
+                  case t == "application/json" || strings.HasSuffix(t, "+json"):
+                      return "json"
+                  case t == "text/xml" || t == "application/xml" || strings.HasSuffix(t, "+xml"):
+                      return "xml"
+                  case strings.HasPrefix(t, "text/"):
+                      return "text"
+                  case strings.HasPrefix(t, "image/"):
+                      return "image"
+                  case t == "application/zip" || t == "application/gzip" || t == "application/x-tar":
+                      return "archive"
+                  case t == "application/octet-stream":
+                      return "binary"
+                  }
+                  return "other"
               }
               func query(s string) (string, int) {
                   if s == "" {
@@ -276,7 +397,7 @@ spec:
                   if !method.MatchString(m) {
                       m = "OTHER"
                   }
-                  pc, ps := pathFields(r.URL.Path)
+                  pc, ps, rule, segment := pathFields(r.URL.Path)
                   qc, qn := query(r.URL.RawQuery)
                   entry := "web"
                   if r.TLS != nil {
@@ -285,6 +406,7 @@ spec:
                   row := map[string]interface{}{
                       "EntryPointName": entry, "TraceId": trace, "SpanId": span,
                       "kind":           "security", "StartedAt": start, "RequestHost": host, "ClientHost": peer, "RequestMethod": m,
+                      "PathRule": rule, "PathSegment": segment,
                       "PathClass": pc, "PathShape": ps, "QueryClass": qc, "QueryCount": qn,
                       "RequestHeaders":  headers(r.Header, false),
                       "TargetTruncated": len(r.URL.Path) > 4096 || len(r.URL.RawQuery) > 4096 || strings.Count(r.URL.Path, "/") > 12,
@@ -314,6 +436,10 @@ spec:
                   if rw.status == 0 {
                       rw.status = 200
                   }
+                  row["RedirectClass"] = redirect(r, rw.status, host, w.Header().Get("Location"))
+                  row["ContentClass"] = contentClass(w.Header().Get("Content-Type"))
+                  if r.Method == "HEAD" {rw.size = 0}
+                  row["ResponseBytes"] = rw.size
                   row["DownstreamStatus"] = rw.status
                   emit(row)
               }

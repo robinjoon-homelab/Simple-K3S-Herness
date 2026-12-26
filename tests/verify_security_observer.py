@@ -15,6 +15,27 @@ import time
 from tests.test_traefik_policy import parse_yaml_documents, RESOURCES, ROOT
 
 
+# 로컬 가상 서버에서만 사용하는 분류 표본이다.
+CASES = [
+    ("/.git/HEAD", "/.git/HEAD", "git_head", 2, "sensitive"),
+    ("/.git/config", "/.git/config", "git_config", 2, "sensitive"),
+    ("/.git/FAKE", "/.git/:unknown", "git_path", 1, "sensitive"),
+    ("/.env.local", "/.env.local", "env_variant", 1, "sensitive"),
+    ("/.env.backup", "/.env.backup", "env_variant", 1, "sensitive"),
+    ("/.env.FAKE", "/.env:unknown", "env_prefix", 1, "sensitive"),
+    ("/backup-FAKE.zip", "/backup:file.zip", "backup_prefix", 1, "sensitive"),
+    ("/backup.tar.gz", "/backup.tar.gz", "backup_name", 1, "sensitive"),
+    ("/api/FAKE.sql.gz", "/api/:file.sql.gz", "backup_extension", 2, "sensitive"),
+    ("/api/users/567891/2e3be231-f1dc-49ce-a101-3b998ea64dae", "/api/users/:number/:uuid", "api", 1, "api"),
+    ("/.github/FAKE", "/:unknown/:unknown", "none", 0, "other"),
+    ("/administrator/healthcare", "/:unknown/:unknown", "none", 0, "other"),
+    ("/backupGuide", "/backup:unknown", "backup_prefix", 1, "other"),
+    ("/assets/FAKE.png", "/assets/:file.png", "none", 0, "other"),
+    ("/.well-known/security.txt", "/.well-known/security.txt", "none", 0, "other"),
+    ("/robots.txt", "/robots.txt", "none", 0, "other"),
+]
+
+
 class Backend(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         self.server.parents.append(self.headers.get("Traceparent"))
@@ -27,6 +48,13 @@ class Backend(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        if self.headers.get("Accept") != "text/event-stream":
+            self.send_response(302)
+            self.send_header("Location", "/login?next=FAKE")
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"ok")
+            return
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
@@ -55,6 +83,10 @@ def check_http():
             return conn.getresponse()
 
         assert request("GET", "/FAKE", host="unknown.invalid").status == 404
+        for path, *_ in CASES:
+            reply = request("GET", path)
+            assert reply.status == 302 and reply.getheader("Location") == "/login?next=FAKE"
+            assert reply.read() == b"ok"
         for size in (42, 1024 * 1024):
             data = b'{"password":"FAKE"}' + b" " * size
             reply = request("POST", "/api/FAKE?page=FAKE", data, Authorization="Bearer FAKE",
@@ -114,13 +146,18 @@ def check(directory):
         "--entrypoints.websecure.http.tls=true", "--entrypoints.websecure.http.middlewares=security-observation@file",
         "--providers.file.filename=file.yml", *flags,
     ], cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    captured = []
+    reader = threading.Thread(target=lambda: captured.extend(proc.stdout))
+    reader.start()
     try:
         time.sleep(2)
         parents = check_http()
     finally:
         proc.terminate()
-        lines = proc.communicate(timeout=10)[0]
-    assert "FAKE" not in lines
+        proc.wait(timeout=10)
+        reader.join()
+        lines = "".join(captured)
+    assert all(v not in lines.lower() for v in ("fake", "567891", "2e3be231"))
     (directory / "synthetic").write_text(lines)
     config = (ROOT / "infrastructure/monitoring/config.alloy").read_text()
     process = config[config.index('loki.process "infra"'):].replace("loki.write.nas.receiver", "loki.echo.test.receiver")
@@ -135,19 +172,31 @@ loki.source.file "test" {
     proc = subprocess.Popen([os.environ["ALLOY"], "run", "--disable-reporting",
                              "--server.http.listen-addr=127.0.0.1:19877", "--storage.path=data", "test.alloy"],
                             cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    captured = []
+    reader = threading.Thread(target=lambda: captured.extend(proc.stdout))
+    reader.start()
     time.sleep(2)
     proc.terminate()
-    output = proc.communicate(timeout=8)[0]
+    proc.wait(timeout=8)
+    reader.join()
+    output = "".join(captured)
     assert "FAKE" not in output
     labels = [json.loads(m) for m in re.findall(r' labels=(".*?") entry=', output)]
-    assert sum('kind="security"' in x for x in labels) == 5
-    assert sum('kind="access"' in x for x in labels) == 6
+    assert sum('kind="security"' in x for x in labels) == 5 + len(CASES)
+    assert sum('kind="access"' in x for x in labels) == 6 + len(CASES)
     assert all("TraceId" not in x and "ClientHost" not in x for x in labels)
     entries = [json.loads(json.loads(m)) for m in re.findall(r' entry=(".*?") entry_timestamp=', output)]
     access = [e for e in entries if e["kind"] == "access"]
     events = [e for e in entries if e["kind"] == "security"]
-    assert sorted(r["DownstreamStatus"] for r in access) == [200, 201, 201, 301, 404, 501]
-    assert len(events) == 5
+    assert sorted(r["DownstreamStatus"] for r in access) == [200, 201, 201, 301] + [302] * len(CASES) + [404, 501]
+    assert len(events) == 5 + len(CASES)
+    redirects = [e for e in events if e["DownstreamStatus"] == 302]
+    assert sorted((e["PathShape"], e["PathRule"], e["PathSegment"], e["PathClass"]) for e in redirects) == sorted(c[1:] for c in CASES)
+    assert all(e["RedirectClass"] == "login" and e["ContentClass"] == "html"
+               and e["ResponseBytes"] == 2 for e in redirects)
+    assert any(e.get("RedirectClass") == "https_upgrade" and e["DownstreamStatus"] == 301 for e in events)
+    assert all(e["OriginStatus"] == 302 for e in access if e["DownstreamStatus"] == 302)
+    assert all("ResponseBytes" not in e for e in events if e["ResponseBody"] == "stream")
     assert len({r["TraceId"] for r in access}) == len(access)
     for r in access:
         assert re.fullmatch("[0-9a-f]{32}", r["TraceId"]) and r["TraceId"] != "1"*32
@@ -168,7 +217,9 @@ loki.source.file "test" {
     posts = [e for e in events if e["RequestMethod"] == "POST"]
     assert len(posts) == 2 and all(e["EntryPointName"] == "websecure" for e in posts)
     assert all(e["RequestBody"] == e["ResponseBody"] == "credential" for e in posts)
-    assert all(e["PathShape"] == "/api/:masked" and e["QueryClass"] == "pagination" for e in posts)
+    assert sorted(e["ResponseBytes"] for e in posts) == [42 + 19, 1024 * 1024 + 19]
+    assert all(e["ContentClass"] == "json" and e["RedirectClass"] == "none" for e in posts)
+    assert all(e["PathShape"] == "/api/:unknown" and e["QueryClass"] == "pagination" for e in posts)
     assert all(e["RequestHeaders"] == "bearer_auth" and e["ResponseHeaders"] == "cookie_without_httponly" for e in posts)
     assert sorted(e["RequestTruncated"] for e in posts) == [False, True]
     assert sorted(e["ResponseTruncated"] for e in posts) == [False, True]
