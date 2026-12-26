@@ -94,7 +94,8 @@ class MonitoringTest(unittest.TestCase):
         journal, = [m for m in spec["containers"][0]["volumeMounts"] if m["name"] == "journal"]
         self.assertTrue(journal["readOnly"])
         self.assertEqual(journal["recursiveReadOnly"], "Enabled")
-        self.assertIn('"SYSLOG_IDENTIFIER=sshd"', CONFIG)
+        self.assertCountEqual(re.findall(r'SYSLOG_IDENTIFIER=([a-z-]+)"', CONFIG),
+                              ["sshd", "sshd-session", "sshd-auth"])
         self.assertIn('"_COMM=sudo"', CONFIG)
         self.assertIn('"up|cnpg_backends_(waiting_)?total"', CONFIG)
         self.assertIn('"__name__|job|instance|datname|state|series|namespace|pod|container|service"', CONFIG)

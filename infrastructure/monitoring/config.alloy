@@ -341,6 +341,22 @@ loki.source.journal "ssh" {
 	forward_to = [loki.process.audit.receiver]
 }
 
+loki.source.journal "ssh_session" {
+	path       = "/var/log/journal"
+	max_age    = "1h"
+	matches    = "SYSLOG_IDENTIFIER=sshd-session"
+	labels     = {job = "node-auth", service = "sshd"}
+	forward_to = [loki.process.audit.receiver]
+}
+
+loki.source.journal "ssh_auth" {
+	path       = "/var/log/journal"
+	max_age    = "1h"
+	matches    = "SYSLOG_IDENTIFIER=sshd-auth"
+	labels     = {job = "node-auth", service = "sshd"}
+	forward_to = [loki.process.audit.receiver]
+}
+
 loki.source.journal "sudo" {
 	path       = "/var/log/journal"
 	max_age    = "1h"
@@ -397,7 +413,7 @@ loki.process "audit" {
 		template = `{{- $out := dict "kind" "audit" -}}
 {{- if eq .service "argocd" -}}
 {{- $svc := regexFind "^(session|application|applicationset|account|cluster|project|repository|repocreds|certificate|gpgkey)[.][A-Za-z]+Service$" (.grpcService | default "") -}}
-{{- $op := regexFind "^(Create|Delete|Update|UpdateSpec|Patch|Sync|Rollback|TerminateOperation|RunResourceAction|DeleteResource|PatchResource|UpdatePassword|CreateToken|DeleteToken|CreateRepository|UpdateRepository|DeleteRepository|CreateProject|UpdateProject|DeleteProject|RotateAuth)$" (.grpcMethod | default "") -}}
+{{- $op := regexFind "^(GetUserInfo|CanI|Create|Delete|Update|UpdateSpec|Patch|Sync|Rollback|TerminateOperation|RunResourceAction|DeleteResource|PatchResource|UpdatePassword|CreateToken|DeleteToken|CreateRepository|UpdateRepository|DeleteRepository|CreateProject|UpdateProject|DeleteProject|RotateAuth)$" (.grpcMethod | default "") -}}
 {{- $status := regexFind "^(OK|Unauthenticated|PermissionDenied|InvalidArgument|FailedPrecondition|Internal|Unknown|NotFound|Unavailable|AlreadyExists|Canceled|DeadlineExceeded|ResourceExhausted|Aborted)$" (.grpcCode | default "") -}}
 {{- if and $svc $op $status -}}
 {{- $_ := set $out "Action" $op -}}

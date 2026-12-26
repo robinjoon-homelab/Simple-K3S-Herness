@@ -30,7 +30,9 @@ def check(directory):
         ("safe", "sms", [json.dumps(dict(event="sms_audit", action="secret_read", outcome="denied",
                                         status=403, caller="agent", extra="FAKE")), "password=FAKE login failed"]),
         ("audit", "argocd", [json.dumps({"grpc.service": "session.SessionService", "grpc.method": "Create",
-                                         "grpc.code": "OK", "other": "FAKE"}), "FAKE"]),
+                                         "grpc.code": "OK", "other": "FAKE"}),
+                               json.dumps({"grpc.service": "session.SessionService", "grpc.method": "GetUserInfo",
+                                           "grpc.code": "OK", "other": "FAKE"}), "FAKE"]),
         ("audit", "postgresql", [json.dumps({"record": {"sql_state_code": "28P01", "message": "FAKE"}})]),
         ("audit", "sshd", ["Accepted publickey for FAKE", "Failed password for FAKE", "FAKE"]),
         ("audit", "sudo", ["pam_unix(sudo:session): session opened for FAKE", "FAKE"]),
@@ -60,8 +62,8 @@ def check(directory):
     assert "FAKE" not in output
     rows = [json.loads(json.loads(m)) for m in re.findall(r' entry=(".*?") entry_timestamp=', output)]
     audit = [r for r in rows if r["kind"] == "audit"]
-    assert sorted(r["Action"] for r in audit) == ["Create", "auth", "authentication", "login", "login", "secret_read", "sudo"]
-    assert len(rows) == 10
+    assert sorted(r["Action"] for r in audit) == ["Create", "GetUserInfo", "auth", "authentication", "login", "login", "secret_read", "sudo"]
+    assert len(rows) == 11
     assert sorted(r["SourceApp"] for r in rows if "SourceIP" in r) == ["example", "unknown"]
     assert all(r["Signal"] == "xss" and "StartMs" in r for r in rows if "SourceIP" in r)
 
