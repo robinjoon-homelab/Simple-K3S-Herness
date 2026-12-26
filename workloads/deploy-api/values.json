@@ -12,7 +12,7 @@
         "name": "app",
         "image": {
           "repository": "registry.homelab.robinjoon.xyz/apps/deploy-api",
-          "tag": "sha-b8b2920d26b4d6ecdb37303047b50a1ca889231a-run-40195559850-1"
+          "tag": "sha-8e73864625ffd9b982641ad1de59d9074a8c08ed-run-51906933561-1"
         },
         "ports": [
           {
