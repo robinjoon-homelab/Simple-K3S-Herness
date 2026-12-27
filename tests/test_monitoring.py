@@ -1,3 +1,4 @@
+import json
 import re
 import shutil
 import unittest
@@ -13,6 +14,26 @@ CONFIG = (MONITORING / "config.alloy").read_text()
 
 
 class MonitoringTest(unittest.TestCase):
+    def test_public_probes_match_the_ingresses(self):
+        targets = re.findall(r'{name = "(\S+)", address = "https://([^/"]+)(/[^"]*)", service = "(\S+)"}', CONFIG)
+        self.assertEqual(len(targets), CONFIG.count('{name = "'))
+        self.assertEqual(len({name for name, *_ in targets}), len(targets))
+        services = {host: (path, service) for _, host, path, service in targets}
+        for values in (ROOT / "workloads").glob("*/values.json"):
+            data = json.loads(values.read_text())
+            namespace, app = data["metadata"]["namespace"], data["metadata"]["name"]
+            for ingress in data.get("ingresses", []):
+                for rule in ingress["rules"]:
+                    if rule["host"] in services:
+                        path, service = services.pop(rule["host"])
+                        backend, = [p for p in rule["paths"] if path.startswith(p["path"])]
+                        # Traefik 지표의 service 라벨과 다르면 접속 불가와 오류 급증이 함께 울린다.
+                        self.assertEqual(service, f"{namespace}-{app}-{ingress['service']}-{backend['servicePort']}@kubernetes")
+        self.assertEqual({service for _, service in services.values()}, {
+            "argocd-argocd-server-80@kubernetes", "registry-system-zot-5000@kubernetes",
+            "storage-system-juicefs-gateway-s3@kubernetes"})
+        self.assertIn("follow_redirects: false", CONFIG)
+
     def test_kubelet_filter_preserves_cadvisor_and_scrape_health(self):
         rules = CONFIG.split('prometheus.relabel "kubelet" {', 1)[1]
         pattern = re.compile(re.search(r'regex\s*=\s*"([^"]+)"', rules)[1])

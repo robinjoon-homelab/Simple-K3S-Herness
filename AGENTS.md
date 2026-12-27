@@ -38,6 +38,7 @@ CI와 앱 실행용 비밀은 다음처럼 구분한다.
 | 하네스 CLI·Chart·공통 인프라 자체 개발 | [워크로드 계약](docs/contracts/workload.md), [테스트](docs/development/testing.md), 해당 [운영 절차](docs/README.md#운영-절차) |
 | 공용 Traefik HTTPS·HSTS 정책 | [정책 적용과 확인](docs/runbooks/traefik-https.md) |
 | 의심 IP 자동 차단 확인·해제·변경 | [운영 절차](docs/runbooks/ip-block.md), [설계](docs/design/active/2026-12-27-ip-auto-block.md) |
+| Slack 알림 규칙·정책 변경 | [알림 기준](docs/design/active/2026-12-27-slack-alerts.md), [정책과 복구](docs/runbooks/monitoring.md) |
 | 홈 네트워크 VPN 설치·인증·접속 확인 | [VPN 운영 절차](docs/runbooks/vpn.md) |
 | SMS와의 연결·허용 정책 확인 | [SMS 외부 계약](docs/contracts/sms.md), [CI 자격증명 연동 절차](docs/runbooks/load-ci-secrets.md); 내부 변경은 SMS 구현 저장소에서 수행 |
 | `load-ci-secrets` Action 수정·소비 앱 CI 연결 | [`load-ci-secrets` Action](docs/contracts/load-ci-secrets.md), [Action 개발과 검증](docs/development/testing.md#공통-action-개발과-검증), [CI 자격증명 연동 절차](docs/runbooks/load-ci-secrets.md) |

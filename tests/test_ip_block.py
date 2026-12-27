@@ -571,12 +571,9 @@ class AlertRuleTest(unittest.TestCase):
         self.assertEqual(limit, {"params": [0], "type": "gt"})
 
     def test_event_message(self):
-        template = json.loads((ROOT / "monitoring/grafana/event-message-template.json").read_text())["template"]
-        self.assertNotIn("복구", template)
-        self.assertNotIn("Resolved", template)
+        template = json.loads((ROOT / "monitoring/grafana/message-template.json").read_text())["template"]
         for text in ("tools/ip_block.py unblock", ".Labels.reason", ".Labels.until", "할 일: 파일 접근을 막고"):
             self.assertIn(text, template)
-        self.assertEqual(template.count("<!here>"), 1)
         # 밖에서 온 값은 허용한 문자만 남기고 코드 표시로 감싼다.
         for field in ("host", "path", "source", "dest"):
             clean = re.compile(r'reReplaceAll "([^"]+)" "\?" \.Labels\.' + field)

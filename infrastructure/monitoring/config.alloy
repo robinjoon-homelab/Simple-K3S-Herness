@@ -45,6 +45,46 @@ prometheus.scrape "ip_block" {
 	forward_to      = [prometheus.remote_write.nas.receiver]
 }
 
+// 공개 주소로 접속해 DNS, 공유기, TLS, Traefik, 앱을 한 번에 확인한다. 경로는 로그인 없이 200을 돌려주는 곳이다.
+// service는 Traefik 지표의 service 라벨과 같아야 오류 급증 경보가 접속 불가인 서비스를 뺄 수 있다.
+prometheus.exporter.blackbox "public" {
+	config = "{modules: {http_2xx: {prober: http, http: {preferred_ip_protocol: ip4, follow_redirects: false, fail_if_not_ssl: true}}}}"
+
+	targets = [
+		{name = "agent-docs", address = "https://agent-docs.homelab.robinjoon.xyz/actuator/health/readiness", service = "agent-docs-agent-docs-web-http@kubernetes"},
+		{name = "agent-mailbox", address = "https://agent-mailbox.homelab.robinjoon.xyz/v1/docs/index.html", service = "agent-mailbox-agent-mailbox-web-http@kubernetes"},
+		{name = "argocd", address = "https://homelab.robinjoon.xyz/argocd/healthz", service = "argocd-argocd-server-80@kubernetes"},
+		{name = "blog", address = "https://blog.homelab.robinjoon.xyz/actuator/health/readiness", service = "notion-blog-notion-blog-web-http@kubernetes"},
+		{name = "deploy", address = "https://deploy.homelab.robinjoon.xyz/healthz", service = "deploy-api-deploy-api-web-http@kubernetes"},
+		{name = "flowbook", address = "https://flowbook.homelab.robinjoon.xyz/actuator/health", service = "flowbook-flowbook-web-http@kubernetes"},
+		{name = "registry", address = "https://registry.homelab.robinjoon.xyz/readyz", service = "registry-system-zot-5000@kubernetes"},
+		{name = "scraping-platform", address = "https://scraping-platform.homelab.robinjoon.xyz/actuator/health/readiness", service = "scraping-platform-scraping-platform-web-http@kubernetes"},
+		{name = "secrets", address = "https://secrets.homelab.robinjoon.xyz/actuator/health/readiness", service = "sms-sms-web-http@kubernetes"},
+		{name = "storage", address = "https://storage.homelab.robinjoon.xyz/minio/health/ready", service = "storage-system-juicefs-gateway-s3@kubernetes"},
+	]
+}
+
+discovery.relabel "public" {
+	targets = prometheus.exporter.blackbox.public.targets
+
+	rule {
+		source_labels = ["job"]
+		regex         = "integrations/blackbox/(.+)"
+		target_label  = "app"
+	}
+
+	rule {
+		target_label = "job"
+		replacement  = "public-probe"
+	}
+}
+
+prometheus.scrape "public" {
+	targets         = discovery.relabel.public.output
+	scrape_interval = "1m"
+	forward_to      = [prometheus.remote_write.nas.receiver]
+}
+
 // k3s의 kubelet 엔드포인트에는 API 서버와 etcd 지표도 섞여 있다.
 prometheus.relabel "kubelet" {
 	rule {

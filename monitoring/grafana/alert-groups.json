@@ -577,175 +577,6 @@
     "rules": [
       {
         "annotations": {
-          "summary": "노드의 5분 평균 CPU 사용률이 30분간 85% 이상입니다. 정상 작업과 장기 과부하를 구분해 주세요."
-        },
-        "condition": "B",
-        "data": [
-          {
-            "datasourceUid": "homelab-vm",
-            "model": {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "homelab-vm"
-              },
-              "editorMode": "code",
-              "expr": "100*(1-avg(rate(node_cpu_seconds_total{cluster=\"k3s\",mode=\"idle\"}[5m])))",
-              "instant": true,
-              "intervalMs": 30000,
-              "maxDataPoints": 1000,
-              "range": false,
-              "refId": "A"
-            },
-            "queryType": "",
-            "refId": "A",
-            "relativeTimeRange": {
-              "from": 600,
-              "to": 0
-            }
-          },
-          {
-            "datasourceUid": "__expr__",
-            "model": {
-              "conditions": [
-                {
-                  "evaluator": {
-                    "params": [
-                      85
-                    ],
-                    "type": "gte"
-                  },
-                  "operator": {
-                    "type": "and"
-                  },
-                  "query": {
-                    "params": [
-                      "B"
-                    ]
-                  },
-                  "reducer": {
-                    "params": [],
-                    "type": "last"
-                  },
-                  "type": "query"
-                }
-              ],
-              "datasource": {
-                "type": "__expr__",
-                "uid": "__expr__"
-              },
-              "expression": "A",
-              "intervalMs": 1000,
-              "maxDataPoints": 1000,
-              "refId": "B",
-              "type": "threshold"
-            },
-            "queryType": "",
-            "refId": "B",
-            "relativeTimeRange": {
-              "from": 0,
-              "to": 0
-            }
-          }
-        ],
-        "execErrState": "Error",
-        "for": "30m",
-        "isPaused": false,
-        "labels": {
-          "area": "infra",
-          "notify": "urgent",
-          "system": "homelab"
-        },
-        "noDataState": "NoData",
-        "title": "노드 CPU 85% 이상 30분",
-        "uid": "hl-cpu-busy"
-      },
-      {
-        "annotations": {
-          "summary": "내부 상태 확인을 포함해 Traefik 접근 기록이 10분 동안 없습니다. Traefik, Alloy, Loki를 확인하세요."
-        },
-        "condition": "B",
-        "data": [
-          {
-            "datasourceUid": "homelab-loki",
-            "model": {
-              "datasource": {
-                "type": "loki",
-                "uid": "homelab-loki"
-              },
-              "editorMode": "code",
-              "expr": "absent_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` [10m]) or vector(0)",
-              "instant": true,
-              "intervalMs": 30000,
-              "maxDataPoints": 1000,
-              "queryType": "instant",
-              "range": false,
-              "refId": "A"
-            },
-            "queryType": "instant",
-            "refId": "A",
-            "relativeTimeRange": {
-              "from": 600,
-              "to": 0
-            }
-          },
-          {
-            "datasourceUid": "__expr__",
-            "model": {
-              "conditions": [
-                {
-                  "evaluator": {
-                    "params": [
-                      0
-                    ],
-                    "type": "gt"
-                  },
-                  "operator": {
-                    "type": "and"
-                  },
-                  "query": {
-                    "params": [
-                      "B"
-                    ]
-                  },
-                  "reducer": {
-                    "params": [],
-                    "type": "last"
-                  },
-                  "type": "query"
-                }
-              ],
-              "datasource": {
-                "type": "__expr__",
-                "uid": "__expr__"
-              },
-              "expression": "A",
-              "intervalMs": 1000,
-              "maxDataPoints": 1000,
-              "refId": "B",
-              "type": "threshold"
-            },
-            "queryType": "",
-            "refId": "B",
-            "relativeTimeRange": {
-              "from": 0,
-              "to": 0
-            }
-          }
-        ],
-        "execErrState": "Error",
-        "for": "0s",
-        "isPaused": false,
-        "labels": {
-          "area": "infra",
-          "notify": "urgent",
-          "system": "homelab"
-        },
-        "noDataState": "NoData",
-        "title": "Traefik 접근 로그 10분 누락",
-        "uid": "hl-traefik-stopped"
-      },
-      {
-        "annotations": {
           "summary": "`{{ $labels.ClientHost }}`가 10분 안에 인증 요청을 20번 이상 실패했습니다. 수신 서비스에 차단을 요청합니다. 실제로 막으면 '의심 IP 차단됨' 규칙이 알립니다."
         },
         "condition": "B",
@@ -1193,5 +1024,891 @@
       }
     ],
     "title": "home-ip-blocked"
+  },
+  {
+    "interval": 30,
+    "rules": [
+      {
+        "annotations": {
+          "action": "여러 서비스가 함께 안 되면 Traefik, 공유기, DNS를, 하나만 안 되면 그 앱의 Pod와 로그를 확인하세요.",
+          "summary": "{{ if $values.A.Value }}접속 확인 3번 연속 실패, {{ if $values.C.Value }}응답 코드 {{ $values.C }}{{ else }}응답 없음{{ end }}{{ else }}다시 응답해 복구를 확인하는 중{{ end }}",
+          "target": "`{{ $labels.app }}`"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "(1 - max by (app,service) (max_over_time(probe_success[3m]))) unless (max by (app,service) (max_over_time(probe_success[3m])) == 0 and sum by (app,service) (count_over_time(probe_success[3m])) < 3)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      0
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "max by (app,service) (last_over_time(probe_http_status_code[3m]))",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "C"
+            },
+            "queryType": "",
+            "refId": "C",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "KeepLast",
+        "for": "0s",
+        "isPaused": false,
+        "keep_firing_for": "5m",
+        "labels": {
+          "notify": "urgent",
+          "system": "homelab"
+        },
+        "missingSeriesEvalsToResolve": 20,
+        "noDataState": "KeepLast",
+        "title": "서비스 접속 불가",
+        "uid": "hl-service-down"
+      },
+      {
+        "annotations": {
+          "action": "요청과 보안 대시보드에서 5xx가 난 경로를 찾고, 앱 로그와 최근 배포를 확인하세요.",
+          "summary": "10분 동안 5xx 응답이 {{ $values.A }}건으로, 접속 확인을 뺀 전체 응답의 {{ printf \"%.0f\" $values.C.Value }}%입니다.",
+          "target": "`{{ reReplaceAll \"@kubernetes$\" \"\" $labels.service }}`"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "((sum by (service) (increase_pure(traefik_service_requests_total{code=~\"5..\"}[10m] offset 5m)) or 0 * sum by (service) (increase_pure(traefik_service_requests_total[10m] offset 5m))) unless on (service) count_over_time((max by (app,service) (max_over_time(probe_success[3m])) == 0 and sum by (app,service) (count_over_time(probe_success[3m])) >= 3)[18m:30s])) unless on () (absent_over_time(up{job=\"traefik\"}[2m]) or absent_over_time(up{job=\"traefik\"}[2m] offset 15m))",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 1800,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "$A >= 5 && $C >= 10",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "math"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "100 * (sum by (service) (increase_pure(traefik_service_requests_total{code=~\"5..\"}[10m] offset 5m)) or 0 * sum by (service) (increase_pure(traefik_service_requests_total[10m] offset 5m))) / clamp_min((sum by (service) (increase_pure(traefik_service_requests_total[10m] offset 5m)) - on (service) sum by (service) (sum_over_time(probe_success[10m] offset 5m))) or sum by (service) (increase_pure(traefik_service_requests_total[10m] offset 5m)), 1)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "C"
+            },
+            "queryType": "",
+            "refId": "C",
+            "relativeTimeRange": {
+              "from": 1800,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "KeepLast",
+        "for": "0s",
+        "isPaused": false,
+        "keep_firing_for": "10m",
+        "labels": {
+          "notify": "urgent",
+          "system": "homelab"
+        },
+        "missingSeriesEvalsToResolve": 2880,
+        "noDataState": "KeepLast",
+        "title": "서비스 오류 급증",
+        "uid": "hl-service-errors"
+      },
+      {
+        "annotations": {
+          "action": "서비스 하나를 직접 열어 보세요. 안 열리면 서버의 전원과 네트워크를, 열리면 Alloy Pod와 NAS 연결을 확인하세요.",
+          "summary": "접속 확인 결과가 5분 넘게 들어오지 않습니다. 서버가 멈췄는지 수집기(Alloy)만 멈췄는지는 이 알림으로 알 수 없습니다."
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "absent_over_time(probe_success[5m]) or vector(0)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      0
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "KeepLast",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "notify": "urgent",
+          "system": "homelab"
+        },
+        "noDataState": "KeepLast",
+        "title": "홈랩 서버 또는 수집 중단",
+        "uid": "hl-collect-stopped"
+      }
+    ],
+    "title": "home-service"
+  },
+  {
+    "interval": 60,
+    "rules": [
+      {
+        "annotations": {
+          "action": "최근 한 시간 동안 빠르게 커진 로그나 데이터를 찾아 멈추고 공간을 비우세요.",
+          "summary": "루트 디스크를 {{ printf \"%.0f\" $values.A.Value }}% 썼고, 지금 속도면 4시간 안에 95%에 닿습니다. 95%를 넘으면 Pod가 쫓겨납니다."
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "max(100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}))",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "($A > 80 && $C >= 95 && $D >= 95)",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "math"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "predict_linear(max(100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}))[1h:1m], 4 * 3600) and count_over_time(max(100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}))[1h:1m]) >= 45",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "C"
+            },
+            "queryType": "",
+            "refId": "C",
+            "relativeTimeRange": {
+              "from": 3600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "predict_linear(max(100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}))[15m:1m], 4 * 3600)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "D"
+            },
+            "queryType": "",
+            "refId": "D",
+            "relativeTimeRange": {
+              "from": 900,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "KeepLast",
+        "for": "15m",
+        "isPaused": false,
+        "keep_firing_for": "30m",
+        "labels": {
+          "notify": "urgent",
+          "system": "homelab"
+        },
+        "noDataState": "KeepLast",
+        "title": "디스크 고갈 임박",
+        "uid": "hl-disk-critical"
+      },
+      {
+        "annotations": {
+          "action": "쓰지 않는 이미지와 오래된 데이터를 정리하거나 디스크를 늘리세요.",
+          "summary": "루트 디스크를 {{ printf \"%.0f\" $values.A.Value }}% 썼습니다.{{ with $values.E }}{{ if ge .Value 95.0 }} 최근 하루 속도면 4일 안에 95%에 닿습니다.{{ end }}{{ end }}"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "max(100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}))",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "($A > 90 || ($A > 80 && $E >= 95)) && !($A > 80 && $C >= 95 && $D >= 95)",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "math"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "predict_linear(max(100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}))[1h:1m], 4 * 3600) and count_over_time(max(100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}))[1h:1m]) >= 45",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "C"
+            },
+            "queryType": "",
+            "refId": "C",
+            "relativeTimeRange": {
+              "from": 3600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "predict_linear(max(100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}))[15m:1m], 4 * 3600)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "D"
+            },
+            "queryType": "",
+            "refId": "D",
+            "relativeTimeRange": {
+              "from": 900,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "(predict_linear(max(100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}))[1d:5m], 4 * 86400) and count_over_time(max(100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"}))[1d:5m]) >= 144) or vector(0)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "E"
+            },
+            "queryType": "",
+            "refId": "E",
+            "relativeTimeRange": {
+              "from": 86400,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "KeepLast",
+        "for": "1h",
+        "isPaused": false,
+        "keep_firing_for": "6h",
+        "labels": {
+          "notify": "quiet",
+          "system": "homelab"
+        },
+        "noDataState": "KeepLast",
+        "title": "디스크 여유 부족",
+        "uid": "hl-disk-low"
+      },
+      {
+        "annotations": {
+          "action": "cert-manager의 Certificate와 Challenge 상태에서 발급 오류를 확인하세요.",
+          "summary": "공개 인증서가 {{ printf \"%.0f\" $values.A.Value }}일 뒤 만료됩니다. 정상이면 30일 전에 갱신됩니다.",
+          "target": "`{{ $labels.app }}`"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "(min by (app) (last_over_time(probe_ssl_earliest_cert_expiry[1h])) - time()) / 86400",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      14
+                    ],
+                    "type": "lt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "KeepLast",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "notify": "quiet",
+          "system": "homelab"
+        },
+        "noDataState": "KeepLast",
+        "title": "인증서 갱신 실패",
+        "uid": "hl-cert-expiring"
+      },
+      {
+        "annotations": {
+          "action": "재시작 직전 로그(kubectl logs --previous)를 확인하세요. 메모리 부족이면 사용량이나 제한을 조정하세요.",
+          "summary": "24시간 동안 {{ $values.A }}번 재시작했습니다.{{ with $values.C }} 메모리 부족으로 종료된 적이 있습니다.{{ end }}",
+          "target": "`{{ $labels.namespace }}/{{ $labels.pod }}` 컨테이너 `{{ $labels.container }}`"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "max by (namespace,pod,uid,container) (max_over_time(kube_pod_container_status_restarts_total[24h])) - min by (namespace,pod,uid,container) (min_over_time(kube_pod_container_status_restarts_total[24h]))",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 86400,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      3
+                    ],
+                    "type": "gte"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "max by (namespace,pod,uid,container) (max_over_time(kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"}[24h]))",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "C"
+            },
+            "queryType": "",
+            "refId": "C",
+            "relativeTimeRange": {
+              "from": 86400,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "KeepLast",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "notify": "quiet",
+          "system": "homelab"
+        },
+        "noDataState": "KeepLast",
+        "title": "앱 반복 재시작",
+        "uid": "hl-restart-loop"
+      },
+      {
+        "annotations": {
+          "action": "ip-block Pod의 상태와 로그를 확인하세요.",
+          "summary": "IP 차단 서비스가 15분 넘게 준비되지 않았습니다. 기존 차단은 유지되지만 새로 막지 못합니다."
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "1 - max(up{job=\"ip-block\"})",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      0
+                    ],
+                    "type": "gt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "KeepLast",
+        "for": "15m",
+        "isPaused": false,
+        "labels": {
+          "notify": "quiet",
+          "system": "homelab"
+        },
+        "noDataState": "OK",
+        "title": "IP 차단 기능 중단",
+        "uid": "hl-ip-block-down"
+      },
+      {
+        "annotations": {
+          "action": "Traefik과 Alloy Pod의 로그, NAS의 Loki와 VictoriaMetrics 상태를 확인하세요.",
+          "query_error": "NAS의 저장소를 15분 넘게 조회하지 못했습니다. 이 저장소를 쓰는 다른 알림도 모두 멈춰 있습니다.",
+          "summary": "Traefik 로그가 15분 넘게 Loki에 들어오지 않습니다. 그동안 의심 IP를 찾거나 막지 못합니다."
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-loki",
+            "model": {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum(count_over_time({cluster=\"k3s\",job=\"traefik\"}[5m])) or vector(0)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "queryType": "instant",
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "instant",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "$A == 0 && $C > 0",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "math"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "count(count_over_time(probe_success[5m])) or vector(0)",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "C"
+            },
+            "queryType": "",
+            "refId": "C",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "Alerting",
+        "for": "15m",
+        "isPaused": false,
+        "labels": {
+          "notify": "quiet",
+          "system": "homelab"
+        },
+        "noDataState": "OK",
+        "title": "보안 로그 또는 저장소 중단",
+        "uid": "hl-collect-broken"
+      }
+    ],
+    "title": "home-upkeep"
   }
 ]

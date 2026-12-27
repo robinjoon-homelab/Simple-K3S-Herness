@@ -11,7 +11,7 @@ DASHBOARDS = {f"homelab-{name}" for name in ("apps", "requests", "trace")}
 
 class MonitoringTest(unittest.TestCase):
     def test_public_files(self):
-        expected = DASHBOARDS | {"alert-groups", "message-template", "event-message-template"}
+        expected = DASHBOARDS | {"alert-groups", "message-template"}
         self.assertEqual({p.name for p in GRAFANA.iterdir()}, {f"{s}.json" for s in expected})
 
         def check_fields(obj):
@@ -83,13 +83,19 @@ class MonitoringTest(unittest.TestCase):
     def test_alerts(self):
         groups = json.loads((GRAFANA / "alert-groups.json").read_text())
         self.assertCountEqual([(g["title"], g["interval"], len(g["rules"])) for g in groups], [
-            ("k3s-health", 30, 7), ("home-observability", 60, 4), ("home-destinations", 600, 1),
+            ("k3s-health", 30, 7), ("home-observability", 60, 2), ("home-destinations", 600, 1),
             ("home-ip-block", 60, 1), ("home-ip-blocked", 30, 1),
+            ("home-service", 30, 3), ("home-upkeep", 60, 6),
         ])
         rules = [r for g in groups for r in g["rules"]]
-        self.assertEqual(len({r["uid"] for r in rules}), 14)
+        self.assertEqual(len({r["uid"] for r in rules}), 21)
         self.assertEqual(Counter(r["labels"].get("notify") for r in rules),
-                         {None: 7, "urgent": 3, "quiet": 4})
+                         {None: 7, "urgent": 5, "quiet": 9})
+        # k3s-health는 NAS의 파일로 고정돼 고칠 수 없다. 정책이 보는 라벨이 없어야 Slack으로 가지 않는다.
+        for rule in next(g["rules"] for g in groups if g["title"] == "k3s-health"):
+            self.assertEqual(rule["labels"], {"system": "homelab"})
+        self.assertEqual({r["uid"] for r in rules if r["labels"].get("notify") == "urgent"}, {
+            "hl-service-down", "hl-service-errors", "hl-collect-stopped", "hl-disk-critical", "hl-sensitive-2xx"})
         # action은 차단 웹훅, event는 복구 메시지가 없는 Slack 연락 지점으로 보내는 라벨이다.
         self.assertEqual({r["uid"] for r in rules if r["labels"].get("action") == "ip-block"},
                          {"hl-ip-block", "hl-auth-burst"})
@@ -104,8 +110,38 @@ class MonitoringTest(unittest.TestCase):
             self.assertIn(rule["condition"], {q["refId"] for q in rule["data"]})
             for query in rule["data"]:
                 self.assertEqual(query["datasourceUid"], query["model"]["datasource"]["uid"])
+
+    def test_symptom_alerts(self):
+        groups = {g["title"]: g["rules"] for g in json.loads((GRAFANA / "alert-groups.json").read_text())}
+        rules = {r["uid"]: r for title in ("home-service", "home-upkeep") for r in groups[title]}
+        for uid, rule in rules.items():
+            with self.subTest(uid):
+                self.assertEqual(set(rule["labels"]), {"notify", "system"})
+                self.assertTrue({"summary", "action"} <= set(rule["annotations"]) <= {
+                    "summary", "action", "target", "query_error"})
+                if rule["labels"]["notify"] == "urgent":
+                    # 수집이 끊겼다고 멘션하거나, 복구되지 않았는데 복구됐다고 알리지 않는다.
+                    self.assertEqual((rule["noDataState"], rule["execErrState"]), ("KeepLast", "KeepLast"))
+        # 저장소가 오래 죽으면 모든 규칙이 조용히 멈춘다. 이 규칙 하나만 조회 오류를 알린다.
+        self.assertEqual([uid for uid, r in rules.items() if r["execErrState"] != "KeepLast"], ["hl-collect-broken"])
+        broken = rules["hl-collect-broken"]
+        self.assertEqual((broken["execErrState"], broken["for"]), ("Alerting", "15m"))
+        self.assertEqual({q["datasourceUid"] for q in broken["data"]}, {"homelab-loki", "homelab-vm", "__expr__"})
+        # 오류는 접속 불가가 확정될 시간을 준 뒤에 센다.
+        errors = {q["refId"]: q["model"].get("expr", "") for q in rules["hl-service-errors"]["data"]}
+        for expr in (errors["A"], errors["C"]):
+            self.assertEqual(set(re.findall(r"traefik_service_requests_total(?:{[^}]*})?(\[\S+\] offset \S+?)\)", expr)),
+                             {"[10m] offset 5m"})
+        self.assertIn("unless on (service) count_over_time(", errors["A"])
+
+    def test_message(self):
         template = json.loads((GRAFANA / "message-template.json").read_text())["template"]
         self.assertCountEqual(re.findall(r"__GRAFANA_ORIGIN__/d/([\w-]+)/", template),
-                              ["homelab-requests", "homelab-apps", "homelab-apps"])
-        self.assertEqual(template.count("<!here>"), 1)
-        self.assertRegex(template, r'\.Status "firing".*\.CommonLabels "notify"\) "quiet".*{{ else }}.*<!here>')
+                              ["homelab-requests", "homelab-apps"])
+        mentions = [line for line in template.splitlines() if "<!here>" in line]
+        self.assertEqual(len(mentions), 2)
+        self.assertIn('eq $level "urgent"', mentions[1])
+        # 사건 알림에는 복구를 적지 않는다.
+        event, state = template.split("{{ else if and (not $kind) $level -}}\n{{ $links")
+        self.assertNotIn("Resolved", event)
+        self.assertIn('"🟢 *복구됨*', state)
