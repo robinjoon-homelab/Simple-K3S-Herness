@@ -29,6 +29,9 @@ import receiver
 NOW = datetime(2026, 12, 27, 9, 0, tzinfo=timezone.utc)
 # 문서용 대역은 is_global이 거짓이라 차단 대상으로 쓸 수 없다.
 ATTACKER, OTHER, HOME_IP = "93.123.109.20", "93.123.109.21", "93.123.109.50"
+PATH_RULE, AUTH_RULE = receiver.RULES
+ALERTS = {rule["uid"]: rule for group in json.loads((ROOT / "monitoring/grafana/alert-groups.json").read_text())
+          for rule in group["rules"]}
 KEY = b"k" * 40
 
 
@@ -74,7 +77,7 @@ def unreachable(*args, **kwargs):
     raise socket.gaierror
 
 
-def alert(ip=ATTACKER, count=3, status="firing", name=receiver.ALERT_NAME):
+def alert(ip=ATTACKER, count=3, status="firing", name=PATH_RULE):
     return {"status": status, "labels": {"alertname": name, "ClientHost": ip}, "values": {"A": count, "B": 1}}
 
 
@@ -174,6 +177,13 @@ class BlockTest(IpBlockTest):
         self.assertEqual(self.send(alert(status="resolved"), alert(name="DatasourceError"), alert(count=2),
                                    broken, alert("93.123.109.0/24"), alert("fe80::1%eth0"), alert("")), [])
         self.assertIsNone(self.store.obj)
+
+    def test_each_rule_has_its_own_threshold_and_reason(self):
+        self.assertEqual(self.send(alert(count=19, name=AUTH_RULE)), [])
+        self.assertEqual(self.send(alert(HOME_IP, count=50, name=AUTH_RULE), alert(count=20, name=AUTH_RULE)),
+                         [("protected", HOME_IP), ("blocked", ATTACKER)])
+        self.assertEqual(self.store.state["blocks"][ATTACKER]["reason"], "인증 실패 20건/10분")
+        self.assertEqual(self.send(alert()), [("already_blocked", ATTACKER)])
 
     def test_concurrent_change_is_reapplied_to_the_new_list(self):
         self.send(alert(OTHER))
@@ -282,7 +292,7 @@ class CliTest(IpBlockTest):
         self.assertIn("kube-system", calls[0])
 
 
-class WebhookTest(IpBlockTest):
+class ServerTest(IpBlockTest):
     def setUp(self):
         super().setUp()
         directory = tempfile.TemporaryDirectory()
@@ -292,16 +302,25 @@ class WebhookTest(IpBlockTest):
         patch = mock.patch.object(receiver, "KEY_FILE", self.key_file)
         patch.start()
         self.addCleanup(patch.stop)
-        self.server = receiver.Server(("127.0.0.1", 0), self.store, self.home)
-        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
-        self.addCleanup(self.server.server_close)
-        self.addCleanup(self.server.shutdown)
+
+    def serve(self, handler):
+        server = receiver.Server(("127.0.0.1", 0), handler, self.store, self.home)
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server.server_address
+
+
+class WebhookTest(ServerTest):
+    def setUp(self):
+        super().setUp()
+        self.address = self.serve(receiver.Receiver)
 
     def request(self, method="POST", path=receiver.PATH, body=None, key=KEY, age=0, headers=None):
         body = json.dumps({"alerts": [alert()]}).encode() if body is None else body
         stamp = str(int(time.time()) - age)
         signature = hmac.new(key, stamp.encode() + b":" + body, hashlib.sha256).hexdigest()
-        conn = http.client.HTTPConnection(*self.server.server_address, timeout=5)
+        conn = http.client.HTTPConnection(*self.address, timeout=5)
         self.addCleanup(conn.close)
         conn.request(method, path, body, {
             receiver.TIMESTAMP_HEADER: stamp, receiver.SIGNATURE_HEADER: signature, **(headers or {})})
@@ -345,7 +364,7 @@ class WebhookTest(IpBlockTest):
         for method in ("GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"):
             with self.subTest(method=method):
                 self.assertEqual(self.request(method, body=body)[0], 501)
-        for path in ("/", "/list", "/unblock", "/exempt", f"/grafana/{ATTACKER}", "/grafana?unblock=1"):
+        for path in ("/", "/list", "/metrics", "/unblock", "/exempt", f"/grafana/{ATTACKER}", "/grafana?unblock=1"):
             with self.subTest(path=path):
                 status, reply = self.request(path=path, body=body)
                 self.assertEqual(status, 404)
@@ -356,18 +375,97 @@ class WebhookTest(IpBlockTest):
         self.assertNotRegex((SOURCE / "receiver.py").read_text(), r"unblock|exempt\b")
 
 
+class MetricsTest(ServerTest):
+    def setUp(self):
+        super().setUp()
+        self.address = self.serve(receiver.Metrics)
+        receiver.reconcile(self.store, self.home, NOW)
+
+    def scrape(self, method="GET", path="/metrics", body=None):
+        conn = http.client.HTTPConnection(*self.address, timeout=5)
+        self.addCleanup(conn.close)
+        conn.request(method, path, body)
+        reply = conn.getresponse()
+        return reply.status, reply.read().decode()
+
+    def samples(self):
+        status, text = self.scrape()
+        self.assertEqual(status, 200)
+        return [line for line in text.splitlines() if not line.startswith("#")]
+
+    def test_reports_only_addresses_that_are_really_blocked(self):
+        self.assertEqual(self.samples(), [])
+        self.cli("unblock", OTHER)
+        self.send(alert(count=5), alert(OTHER), alert(HOME_IP), alert("192.168.0.10"))
+        expected = ['ip_block_blocked_timestamp_seconds{ip="93.123.109.20",reason="의심 경로 5건/10분",'
+                    'until="2027-01-03 18:00 KST"} 1798362000']
+        self.assertEqual(self.samples(), expected)
+        # 같은 IP의 경보가 다시 와도 시각과 라벨이 그대로라 새 알림이 되지 않는다.
+        self.send(alert(count=9), now=NOW + timedelta(hours=1))
+        self.assertEqual(self.samples(), expected)
+
+    def test_address_over_the_limit_is_not_reported(self):
+        with mock.patch.object(blocklist, "MAX_BLOCKS", 1):
+            self.assertEqual([event for event, _ in self.send(alert(), alert(OTHER))], ["blocked", "limit_reached"])
+        self.assertEqual(len(self.samples()), 1)
+
+    def test_release_and_expiry_remove_the_address(self):
+        self.send(alert(), alert(OTHER), now=datetime.now(timezone.utc))
+        self.cli("unblock", ATTACKER)
+        line, = self.samples()
+        self.assertIn(OTHER, line)
+        receiver.reconcile(self.store, self.home, datetime.now(timezone.utc) + timedelta(days=8))
+        self.assertEqual(self.samples(), [])
+
+    def test_scrape_fails_when_blocking_does_not_work(self):
+        self.send(alert())
+        self.store.middleware = False
+        self.assertEqual(self.scrape()[0], 503)
+        self.store.middleware = True
+        self.key_file.write_bytes(b"short")
+        self.assertEqual(self.scrape()[0], 503)
+        receiver.reconcile(self.store, self.home, NOW)
+        self.assertIn("key_unusable", self.output.getvalue())
+        self.key_file.write_bytes(KEY)
+        with mock.patch.object(self.store, "read", side_effect=OSError):
+            self.assertEqual(self.scrape()[0], 503)
+        with mock.patch.object(self.home, "networks", None):
+            self.assertEqual(self.scrape()[0], 503)
+        routes, self.store.obj["spec"]["routes"] = self.store.obj["spec"]["routes"], []
+        self.assertEqual(self.scrape()[0], 503)
+        self.store.obj["spec"]["routes"] = routes
+        self.assertEqual(len(self.samples()), 1)
+        self.store.obj["metadata"]["annotations"][blocklist.ANNOTATION] = "{"
+        self.assertEqual(self.scrape()[0], 503)
+
+    def test_metrics_port_is_read_only(self):
+        self.send(alert())
+        before = self.store.state
+        body = json.dumps({"alerts": [alert(OTHER)]})
+        for method in ("POST", "PUT", "PATCH", "DELETE"):
+            with self.subTest(method=method):
+                self.assertEqual(self.scrape(method, body=body)[0], 501)
+        for path in ("/", receiver.PATH, "/unblock", "/metrics/x"):
+            self.assertEqual(self.scrape(path=path)[0], 404)
+        self.assertEqual(self.store.state, before)
+
+    def test_label_values_are_escaped(self):
+        self.assertEqual(receiver.escape('a"b\\c\nd'), 'a\\"b\\\\c\\nd')
+
+
 @unittest.skipUnless(shutil.which("helm"), "helm CLI is required")
 class ManifestTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         docs = parse_yaml_documents((SOURCE / "resources.yaml").read_text())
-        cls.docs = {doc["kind"]: doc for doc in docs}
+        cls.docs = {doc["kind"]: doc for doc in docs if doc["metadata"]["name"] != "ip-block-metrics"}
+        cls.metrics, = [doc for doc in docs if doc["metadata"]["name"] == "ip-block-metrics"]
         cls.count = len(docs)
         cls.application, = parse_yaml_documents((ROOT / "argocd/managed/apps/ip-block.yaml").read_text())
 
     def test_not_published_and_list_is_left_to_the_service(self):
         # Ingress와 IngressRoute를 여기에 두지 않는다. 공개 입구에도, self-heal 대상에도 없어야 한다.
-        self.assertEqual(self.count, len(self.docs))
+        self.assertEqual(self.count, len(self.docs) + 1)
         self.assertEqual(set(self.docs), {"Middleware", "ServiceAccount", "Role", "RoleBinding", "Service",
                                           "NetworkPolicy", "Deployment"})
         for doc in self.docs.values():
@@ -383,13 +481,22 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(middleware["metadata"]["annotations"]["argocd.argoproj.io/sync-options"],
                          "Prune=false,Delete=false")
 
-    def test_only_the_nas_reaches_the_webhook(self):
+    def test_only_the_nas_reaches_the_webhook_and_only_alloy_reaches_the_metrics(self):
         service, policy = self.docs["Service"]["spec"], self.docs["NetworkPolicy"]["spec"]
         self.assertEqual(service["externalTrafficPolicy"], "Local")
         self.assertEqual([p["nodePort"] for p in service["ports"]], [30922])
         self.assertEqual(policy["podSelector"], {})
-        self.assertEqual(policy["ingress"], [{"from": [{"ipBlock": {"cidr": "192.168.0.222/32"}}],
-                                              "ports": [{"protocol": "TCP", "port": 8080}]}])
+        self.assertEqual(policy["ingress"], [
+            {"from": [{"ipBlock": {"cidr": "192.168.0.222/32"}}], "ports": [{"protocol": "TCP", "port": 8080}]},
+            {"from": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "monitoring"}},
+                       "podSelector": {"matchLabels": {"app": "alloy"}}}],
+             "ports": [{"protocol": "TCP", "port": 9090}]},
+        ])
+        # 메트릭 서비스는 ClusterIP라 노드 포트가 생기지 않는다.
+        self.assertEqual(self.metrics["spec"], {"selector": {"app": "ip-block"}, "ports": [
+            {"name": "metrics", "port": 9090, "targetPort": "metrics"}]})
+        config = (ROOT / "infrastructure/monitoring/config.alloy").read_text()
+        self.assertIn('[{"__address__" = "ip-block-metrics.ip-block.svc:9090"}]', config)
         self.assertEqual([[p["port"] for p in rule["ports"]] for rule in policy["egress"]], [[53, 53], [6443]])
 
     def test_role_is_limited_to_its_own_objects(self):
@@ -411,27 +518,75 @@ class ManifestTest(unittest.TestCase):
 
 
 class AlertRuleTest(unittest.TestCase):
-    def test_rule_matches_what_the_receiver_expects(self):
-        groups = json.loads((ROOT / "monitoring/grafana/alert-groups.json").read_text())
-        rule, = [r for g in groups if g["title"] == "home-ip-block" for r in g["rules"]]
-        self.assertEqual(rule["title"], receiver.ALERT_NAME)
-        self.assertEqual(rule["labels"], {"system": "homelab", "area": "infra", "notify": "quiet",
-                                          "action": "ip-block"})
-        # Alerting으로 두면 조회 오류 때 1건만 남긴 주소까지 발생 상태가 된다.
-        self.assertEqual((rule["noDataState"], rule["execErrState"], rule["for"]), ("OK", "KeepLast", "0s"))
-        query, threshold = (item["model"] for item in rule["data"])
+    def parts(self, uid):
+        query, threshold = (item["model"] for item in ALERTS[uid]["data"])
         self.assertEqual((query["refId"], query["instant"]), ("A", True))
-        self.assertEqual(threshold["conditions"][0]["evaluator"], {"params": [receiver.THRESHOLD], "type": "gte"})
-        suspects, rejected = query["expr"].split(" unless on (ClientHost) ")
-        self.assertIn('path=~"sensitive|traversal"', suspects)
-        self.assertNotIn("RequestBody", suspects)
-        for part in (suspects, rejected):
-            self.assertTrue(part.startswith("sum by (ClientHost) (count_over_time("))
-            self.assertTrue(part.endswith("[10m]))"))
-        routers = re.search(r'router=~"([^"]+)"', rejected)[1]
-        for name in ("kube-system-platform-blocked-clients", f"{blocklist.NAMESPACE}-{blocklist.NAME}"):
-            self.assertRegex(f"{name}-abc7ae9bb62bb86856dd@kubernetescrd", f"^(?:{routers})$")
-        self.assertNotRegex("ip-block-web-ip-block@kubernetes", f"^(?:{routers})$")
+        return query["expr"], threshold["conditions"][0]["evaluator"]
+
+    def test_block_rules_match_what_the_receiver_expects(self):
+        self.assertEqual({ALERTS[uid]["title"] for uid in ("hl-ip-block", "hl-auth-burst")}, set(receiver.RULES))
+        for uid in ("hl-ip-block", "hl-auth-burst"):
+            with self.subTest(uid=uid):
+                expr, limit = self.parts(uid)
+                self.assertEqual(limit, {"params": [receiver.RULES[ALERTS[uid]["title"]][0]], "type": "gte"})
+                suspects, rejected = expr.split(" unless on (ClientHost) ")
+                for part in (suspects, rejected):
+                    self.assertTrue(part.startswith("sum by (ClientHost) (count_over_time("))
+                    self.assertTrue(part.endswith("[10m]))"))
+                routers = re.search(r'router=~"([^"]+)"', rejected)[1]
+                for name in ("kube-system-platform-blocked-clients", f"{blocklist.NAMESPACE}-{blocklist.NAME}"):
+                    self.assertRegex(f"{name}-abc7ae9bb62bb86856dd@kubernetescrd", f"^(?:{routers})$")
+                self.assertNotRegex("ip-block-web-ip-block@kubernetes", f"^(?:{routers})$")
+
+    def test_suspicious_conditions(self):
+        path, _ = self.parts("hl-ip-block")
+        self.assertIn('path=~"sensitive|traversal"', path)
+        self.assertNotIn("RequestBody", path)
+        auth, _ = self.parts("hl-auth-burst")
+        # 성공한 인증과, 응답 코드를 남기지 않는 스트림은 세지 않는다.
+        self.assertIn('| method="POST" | path="auth" or body="credential" | status=~"[345].." |', auth)
+
+    def test_notice_fires_once_per_real_block(self):
+        expr, limit = self.parts("hl-ip-blocked")
+        # 조회 범위와 임계값이 같아야 한 번 수집한 차단이 끊기지 않고 한 시간 뒤에 끝난다.
+        self.assertEqual(expr, "time() - max by (ip,reason,until) "
+                               f"(last_over_time({receiver.METRIC}[1h]))")
+        self.assertEqual(limit, {"params": [3600], "type": "lt"})
+
+    def test_exposure_needs_a_sensitive_path_and_a_success_response(self):
+        expr, limit = self.parts("hl-sensitive-2xx")
+        self.assertTrue(expr.startswith("sum by (host,path) "))
+        self.assertIn('| status=~"2.." | class=~"sensitive|traversal" |', expr)
+        for field in ("RequestBody", "QueryClass"):
+            self.assertNotIn(field, expr)
+        self.assertEqual(limit, {"params": [0], "type": "gt"})
+        self.assertEqual(ALERTS["hl-sensitive-2xx"]["labels"]["notify"], "urgent")
+
+    def test_new_egress_keeps_app_and_destination(self):
+        expr, limit = self.parts("hl-egress-new")
+        self.assertTrue(expr.startswith("(sum by (source,dest) "))
+        self.assertNotIn("vector(0)", expr)
+        self.assertEqual((expr.count("[7d] offset 10m"), expr.count("[10m]")), (2, 1))
+        self.assertEqual(expr.count('source!~"unknown|scraping-platform"'), 3)
+        self.assertEqual(limit, {"params": [0], "type": "gt"})
+
+    def test_event_message(self):
+        template = json.loads((ROOT / "monitoring/grafana/event-message-template.json").read_text())["template"]
+        self.assertNotIn("복구", template)
+        self.assertNotIn("Resolved", template)
+        for text in ("tools/ip_block.py unblock", ".Labels.reason", ".Labels.until", "할 일: 파일 접근을 막고"):
+            self.assertIn(text, template)
+        self.assertEqual(template.count("<!here>"), 1)
+        # 밖에서 온 값은 허용한 문자만 남기고 코드 표시로 감싼다.
+        for field in ("host", "path", "source", "dest"):
+            clean = re.compile(r'reReplaceAll "([^"]+)" "\?" \.Labels\.' + field)
+            pattern, = clean.findall(template)
+            for line in clean.sub("", template).splitlines():
+                if line.startswith("{{ $body"):
+                    self.assertNotIn(".Labels." + field, line)
+            dirty = "/.env/<!here>`*_~|@channel http://evil.test?x=1&y"
+            cleaned = re.sub(pattern.replace("[^][", r"[^\]\["), "?", dirty)
+            self.assertNotRegex(cleaned, r"[<>`*~|@&! ]")
 
 
 if __name__ == "__main__":

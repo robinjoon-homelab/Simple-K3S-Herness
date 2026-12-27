@@ -97,7 +97,7 @@ cert-manager는 기존 인증서 발급·갱신을 담당한다. 일반 앱 Char
 
 ## 의심 IP 자동 차단
 
-NAS의 Grafana가 Loki 기록으로 의심 IP를 찾아 `ip-block` Application의 수신 서비스에 서명한 웹훅을 보낸다. 수신 서비스는 자기 namespace의 IngressRoute를 고치고, Traefik이 그 IP의 HTTPS 요청을 403으로 거부한다. 수신 서비스는 공개 Ingress 없이 NAS의 요청만 받는다. 해제는 운영자가 CLI로 Kubernetes API에 직접 한다. 수신 서비스나 Grafana가 멈추면 새 차단과 만료 처리만 멈추고 기존 차단과 일반 앱 접속은 유지된다. 공용 Traefik의 접속 정책에 속하므로 시스템 관계도에는 따로 그리지 않는다. 절차는 [의심 IP 자동 차단](../runbooks/ip-block.md)을 따른다.
+NAS의 Grafana가 Loki 기록으로 의심 IP를 찾아 `ip-block` Application의 수신 서비스에 서명한 웹훅을 보낸다. 수신 서비스는 자기 namespace의 IngressRoute를 고치고, Traefik이 그 IP의 HTTPS 요청을 403으로 거부한다. 수신 서비스는 공개 Ingress 없이 NAS의 요청만 받는다. 적용 중인 차단은 Alloy가 메트릭으로 수집하고 Grafana가 Slack에 알린다. 해제는 운영자가 CLI로 Kubernetes API에 직접 한다. 수신 서비스나 Grafana가 멈추면 새 차단과 만료 처리만 멈추고 기존 차단과 일반 앱 접속은 유지된다. 공용 Traefik의 접속 정책에 속하므로 시스템 관계도에는 따로 그리지 않는다. 절차는 [의심 IP 자동 차단](../runbooks/ip-block.md)을 따른다.
 
 ## 홈 LAN 접근용 VPN
 

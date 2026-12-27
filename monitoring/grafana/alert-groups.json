@@ -746,7 +746,7 @@
       },
       {
         "annotations": {
-          "summary": "10분 동안 한 IP에서 인증 경로 또는 자격증명 패턴이 있는 POST가 20건 이상입니다. 로그인 실패 횟수와는 다릅니다."
+          "summary": "`{{ $labels.ClientHost }}`가 10분 안에 인증 요청을 20번 이상 실패했습니다. 수신 서비스에 차단을 요청합니다. 실제로 막으면 '의심 IP 차단됨' 규칙이 알립니다."
         },
         "condition": "B",
         "data": [
@@ -758,7 +758,7 @@
                 "uid": "homelab-loki"
               },
               "editorMode": "code",
-              "expr": "max(sum by (peer) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` | json method=\"RequestMethod\",peer=\"ClientHost\",path=\"PathClass\",body=\"RequestBody\" | __error__=\"\" | peer!=\"\" | method=\"POST\" | path=\"auth\" or body=\"credential\" | keep peer [10m]))) or vector(0)",
+              "expr": "sum by (ClientHost) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` | json ClientHost=\"ClientHost\",method=\"RequestMethod\",path=\"PathClass\",body=\"RequestBody\",status=\"DownstreamStatus\" | __error__=\"\" | ClientHost!=\"\" | method=\"POST\" | path=\"auth\" or body=\"credential\" | status=~\"[345]..\" | keep ClientHost [10m])) unless on (ClientHost) sum by (ClientHost) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json ClientHost=\"ClientHost\",router=\"RouterName\" | __error__=\"\" | ClientHost!=\"\" | router=~\"(kube-system-platform-blocked-clients|ip-block-auto-blocked-clients)-.+\" | keep ClientHost [10m]))",
               "instant": true,
               "intervalMs": 30000,
               "maxDataPoints": 1000,
@@ -817,21 +817,22 @@
             }
           }
         ],
-        "execErrState": "Error",
+        "execErrState": "KeepLast",
         "for": "0s",
         "isPaused": false,
         "labels": {
+          "action": "ip-block",
           "area": "infra",
           "notify": "quiet",
           "system": "homelab"
         },
         "noDataState": "OK",
-        "title": "동일 IP의 인증 요청 급증",
+        "title": "인증 실패 IP 자동 차단",
         "uid": "hl-auth-burst"
       },
       {
         "annotations": {
-          "summary": "최근 5분간 민감 경로나 의심 입력에 2xx 응답이 있었습니다. 정상 화면일 수 있으니 탐지 근거와 응답을 확인하세요."
+          "summary": "최근 5분간 민감 경로나 경로 이동 요청에 2xx 응답이 있었습니다. 파일 접근을 막고 노출된 키를 교체하세요."
         },
         "condition": "B",
         "data": [
@@ -843,7 +844,7 @@
                 "uid": "homelab-loki"
               },
               "editorMode": "code",
-              "expr": "sum(count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` | json status=\"DownstreamStatus\",path=\"PathClass\",query=\"QueryClass\",body=\"RequestBody\" | __error__=\"\" | status=~\"2..\" | path=~\"sensitive|traversal\" or query=~\"traversal|sql_pattern|script_pattern\" or body=~\"traversal|sql_pattern|script_pattern\" | keep job [5m])) or vector(0)",
+              "expr": "sum by (host,path) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` | json status=\"DownstreamStatus\",class=\"PathClass\",host=\"RequestHost\",path=\"RequestPath\" | __error__=\"\" | status=~\"2..\" | class=~\"sensitive|traversal\" | label_format path=`{{ trunc 200 .path }}` | keep host,path [5m]))",
               "instant": true,
               "intervalMs": 30000,
               "maxDataPoints": 1000,
@@ -902,16 +903,17 @@
             }
           }
         ],
-        "execErrState": "Error",
+        "execErrState": "KeepLast",
         "for": "0s",
         "isPaused": false,
         "labels": {
           "area": "infra",
-          "notify": "quiet",
+          "event": "exposure",
+          "notify": "urgent",
           "system": "homelab"
         },
         "noDataState": "OK",
-        "title": "주의가 필요한 요청에 2xx 응답",
+        "title": "민감 파일 노출 의심",
         "uid": "hl-sensitive-2xx"
       }
     ],
@@ -922,7 +924,7 @@
     "rules": [
       {
         "annotations": {
-          "summary": "기존 송신 이력이 있는 앱에서 최근 10분 동안 이전 7일에 없던 호스트 또는 IP를 사용했습니다. 수집 플랫폼과 출발 앱 미확인 건은 제외합니다."
+          "summary": "기존 송신 이력이 있는 앱이 최근 10분 동안 이전 7일에 없던 호스트 또는 IP로 나갔습니다. 수집 플랫폼과 출발 앱 미확인 건은 제외합니다."
         },
         "condition": "B",
         "data": [
@@ -934,7 +936,7 @@
                 "uid": "homelab-loki"
               },
               "editorMode": "code",
-              "expr": "count((sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{.dest}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [10m])) unless on(source,dest) sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{.dest}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))) and on(source) sum by (source) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{.dest}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))) or vector(0)",
+              "expr": "(sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{.dest}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [10m])) unless on(source,dest) sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{.dest}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))) and on(source) sum by (source) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{.dest}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))",
               "instant": true,
               "intervalMs": 30000,
               "maxDataPoints": 1000,
@@ -993,11 +995,12 @@
             }
           }
         ],
-        "execErrState": "Error",
+        "execErrState": "KeepLast",
         "for": "0s",
         "isPaused": false,
         "labels": {
           "area": "infra",
+          "event": "new-egress",
           "notify": "quiet",
           "system": "homelab"
         },
@@ -1013,7 +1016,7 @@
     "rules": [
       {
         "annotations": {
-          "summary": "`{{ $labels.ClientHost }}`에서 10분 안에 민감 경로나 경로 이동 요청이 3건 이상 왔습니다. 홈 IP와 제외한 IP가 아니면 7일간 차단합니다. 정상 복구 알림은 차단 해제가 아닙니다."
+          "summary": "`{{ $labels.ClientHost }}`에서 10분 안에 민감 경로나 경로 이동 요청이 3건 이상 왔습니다. 수신 서비스에 차단을 요청합니다. 실제로 막으면 '의심 IP 차단됨' 규칙이 알립니다."
         },
         "condition": "B",
         "data": [
@@ -1099,5 +1102,96 @@
       }
     ],
     "title": "home-ip-block"
+  },
+  {
+    "interval": 30,
+    "rules": [
+      {
+        "annotations": {
+          "summary": "`{{ $labels.ip }}`의 HTTPS 요청을 {{ $labels.until }}까지 차단합니다. 이유: {{ $labels.reason }}"
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-vm",
+            "model": {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "homelab-vm"
+              },
+              "editorMode": "code",
+              "expr": "time() - max by (ip,reason,until) (last_over_time(ip_block_blocked_timestamp_seconds[1h]))",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 3600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      3600
+                    ],
+                    "type": "lt"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "KeepLast",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "area": "infra",
+          "event": "ip-blocked",
+          "notify": "quiet",
+          "system": "homelab"
+        },
+        "noDataState": "OK",
+        "title": "의심 IP 차단됨",
+        "uid": "hl-ip-blocked"
+      }
+    ],
+    "title": "home-ip-blocked"
   }
 ]

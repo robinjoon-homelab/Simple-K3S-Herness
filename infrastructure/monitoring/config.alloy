@@ -37,6 +37,14 @@ prometheus.scrape "kubelet" {
 	forward_to      = [prometheus.relabel.kubelet.receiver]
 }
 
+// 서비스 주소를 고정해 수신 Pod가 없을 때도 up이 0으로 남게 한다.
+prometheus.scrape "ip_block" {
+	targets         = [{"__address__" = "ip-block-metrics.ip-block.svc:9090"}]
+	job_name        = "ip-block"
+	scrape_interval = "15s"
+	forward_to      = [prometheus.remote_write.nas.receiver]
+}
+
 // k3s의 kubelet 엔드포인트에는 API 서버와 etcd 지표도 섞여 있다.
 prometheus.relabel "kubelet" {
 	rule {
