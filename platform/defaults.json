@@ -17,7 +17,7 @@
       }
     },
     "tracing": {
-      "javaApps": ["agent-docs", "agent-mailbox", "notion-blog", "scraping-platform", "sms"],
+      "excludedApps": {},
       "deployApi": true
     },
     "egress": {

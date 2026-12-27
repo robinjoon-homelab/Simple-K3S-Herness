@@ -53,6 +53,10 @@ Chart가 계약에 따라 다음 리소스를 렌더링한다.
 
 CLI와 배포 요청 API의 `patch`는 배열 전체를 교체한다. 요청량을 바꿀 때는 기존 컨테이너와 이미지 태그를 유지한 채 `workload.containers` 전체를 보낸다.
 
+### 준비 확인
+
+`app` 컨테이너에 `http`라는 이름의 포트가 있으면 Chart가 준비 확인을 붙인다. 3초마다 TCP로 접속하며, 포트가 열려야 새 Pod가 트래픽을 받는다. 추적을 꺼도 유지되고 앱 values로는 바꿀 수 없다.
+
 ### 전용 메트릭 포트
 
 Pod에 `metrics`라는 이름의 컨테이너 포트를 하나 선언하면 Alloy가 해당 TCP 포트의 `/actuator/prometheus`를 수집한다. 전용 포트는 Service나 Ingress에 연결하지 않는다. Chart는 이 포트가 있는 앱에만 `platform-metrics` 수신 NetworkPolicy를 만든다. 메트릭 포트는 `monitoring` 네임스페이스에서 `app=alloy`인 Pod에만 허용하고 다른 TCP 포트와 UDP·SCTP는 허용한다. Kubernetes 수신 정책은 허용 범위를 합치므로 기존 수신 정책이 있는 앱에서는 메트릭 포트가 다른 정책으로도 열리는지, 기존 차단 범위가 달라지는지 먼저 확인한다.
@@ -139,7 +143,7 @@ CLI가 만드는 앱 Application은 자동 동기화에 prune과 self-heal을 �
 
 ## 앱 요청 추적 수집
 
-`monitoring`의 내부 Service `app-traces`가 여섯 앱 네임스페이스에서 OTLP/HTTP protobuf(`4318/v1/traces`, 무압축, 요청당 최대 1 MiB)를 받는다. 수신기는 원본을 디스크나 로그에 남기지 않는다. 기존 NAS CA와 `alloy-nas`를 참조하고 NAS Loki로만 전송한다. 전송 실패 시 503을 돌려주며 SDK 재시도 한도와 메모리 대기열을 넘으면 누락될 수 있다.
+`monitoring`의 내부 Service `app-traces`가 `simple-k3s-harness.dev/workload=true` 라벨이 있는 네임스페이스에서 OTLP/HTTP protobuf(`4318/v1/traces`, 무압축, 요청당 최대 1 MiB)를 받는다. 수신기는 앱 이름의 형식과 Pod 이름이 그 앱의 Deployment에서 나왔는지만 검사한다. 원본은 디스크나 로그에 남기지 않는다. 기존 NAS CA와 `alloy-nas`를 참조하고 NAS Loki로만 전송한다. 전송 실패 시 503을 돌려주며 SDK 재시도 한도와 메모리 대기열을 넘으면 누락될 수 있다.
 
 Loki 레이블은 `job=app-traces`, `cluster=k3s`로 고정한다. 한 줄에 span 하나를 JSON으로 기록한다.
 
@@ -152,11 +156,11 @@ SQL, 테이블명, 원래 span 이름, 경로, 헤더, 본문, 예외, 상태 �
 
 ### 계측과 원복
 
-`platform/defaults.json`의 `platform.tracing.javaApps`에 등록한 JVM 앱의 `app` 컨테이너에만 공식 OpenTelemetry Java 에이전트 2.34.0을 주입한다. 초기화 컨테이너는 digest로 고정한 이미지에서 JAR를 복사한다. 기존 `JAVA_TOOL_OPTIONS`의 프록시와 truststore 설정에 `-javaagent`를 덧붙인다. `deployApi`는 [배포 API의 Python 계측](deploy-api.md#요청-추적)을 제어한다.
+공통 Chart는 앱의 `app` 컨테이너에 공식 OpenTelemetry Java 에이전트 2.34.0을 기본으로 주입한다. JVM이 아닌 앱은 이 설정을 읽지 않는다. 초기화 컨테이너는 digest로 고정한 이미지에서 JAR를 복사한다. 기존 `JAVA_TOOL_OPTIONS`의 프록시와 truststore 설정에 `-javaagent`를 덧붙인다. `deployApi`는 [배포 API의 Python 계측](deploy-api.md#요청-추적)을 제어한다.
 
 외부에서 들어오는 추적 문맥을 Traefik이 교체하고 중앙 프록시가 인터넷으로 내보내기 전에 제거하는지 먼저 확인한다. 프록시 예외 앱에는 계측을 주입하지 않는다. 앱이 `OTEL_` 환경변수를 직접 지정할 수 없다. SDK는 W3C Trace Context를 전달하고 HTTP 서버·클라이언트와 JDBC를 100% 표본 추출한다. 자동 로그·메트릭 전송은 끈다. 100%는 수집 성공률을 보장하지 않는다.
 
-롤아웃 시 새 Pod의 HTTP 포트가 열려야 트래픽을 받는다. 장애가 나면 해당 앱을 `javaApps`에서 빼거나 `deployApi`를 false로 바꾸고 Git으로 반영한다. 복구 후 준비 상태와 기존 HTTPS 응답을 다시 확인한다.
+장애가 나면 `platform/defaults.json`의 `platform.tracing.excludedApps`에 앱 이름과 이유를 적거나 `deployApi`를 false로 바꾸고 Git으로 반영한다. 복구 후 준비 상태와 기존 HTTPS 응답을 다시 확인한다.
 
 ### DB 호출 구분
 
