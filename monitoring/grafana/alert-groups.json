@@ -1007,5 +1007,97 @@
       }
     ],
     "title": "home-destinations"
+  },
+  {
+    "interval": 60,
+    "rules": [
+      {
+        "annotations": {
+          "summary": "`{{ $labels.ClientHost }}`에서 10분 안에 민감 경로나 경로 이동 요청이 3건 이상 왔습니다. 홈 IP와 제외한 IP가 아니면 7일간 차단합니다. 정상 복구 알림은 차단 해제가 아닙니다."
+        },
+        "condition": "B",
+        "data": [
+          {
+            "datasourceUid": "homelab-loki",
+            "model": {
+              "datasource": {
+                "type": "loki",
+                "uid": "homelab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum by (ClientHost) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` | json ClientHost=\"ClientHost\",path=\"PathClass\" | __error__=\"\" | ClientHost!=\"\" | path=~\"sensitive|traversal\" | keep ClientHost [10m])) unless on (ClientHost) sum by (ClientHost) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"access\"` | json ClientHost=\"ClientHost\",router=\"RouterName\" | __error__=\"\" | ClientHost!=\"\" | router=~\"(kube-system-platform-blocked-clients|ip-block-auto-blocked-clients)-.+\" | keep ClientHost [10m]))",
+              "instant": true,
+              "intervalMs": 30000,
+              "maxDataPoints": 1000,
+              "queryType": "instant",
+              "range": false,
+              "refId": "A"
+            },
+            "queryType": "instant",
+            "refId": "A",
+            "relativeTimeRange": {
+              "from": 600,
+              "to": 0
+            }
+          },
+          {
+            "datasourceUid": "__expr__",
+            "model": {
+              "conditions": [
+                {
+                  "evaluator": {
+                    "params": [
+                      3
+                    ],
+                    "type": "gte"
+                  },
+                  "operator": {
+                    "type": "and"
+                  },
+                  "query": {
+                    "params": [
+                      "B"
+                    ]
+                  },
+                  "reducer": {
+                    "params": [],
+                    "type": "last"
+                  },
+                  "type": "query"
+                }
+              ],
+              "datasource": {
+                "type": "__expr__",
+                "uid": "__expr__"
+              },
+              "expression": "A",
+              "intervalMs": 1000,
+              "maxDataPoints": 1000,
+              "refId": "B",
+              "type": "threshold"
+            },
+            "queryType": "",
+            "refId": "B",
+            "relativeTimeRange": {
+              "from": 0,
+              "to": 0
+            }
+          }
+        ],
+        "execErrState": "KeepLast",
+        "for": "0s",
+        "isPaused": false,
+        "labels": {
+          "action": "ip-block",
+          "area": "infra",
+          "notify": "quiet",
+          "system": "homelab"
+        },
+        "noDataState": "OK",
+        "title": "의심 IP 자동 차단",
+        "uid": "hl-ip-block"
+      }
+    ],
+    "title": "home-ip-block"
   }
 ]

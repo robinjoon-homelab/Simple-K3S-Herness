@@ -26,6 +26,7 @@
 | [CI 자격증명 연동](runbooks/load-ci-secrets.md) | SMS 허용 정책, 앱 CI 연결, 릴리스 요청, 하네스 토큰 교체 |
 | [배포 요청 API](runbooks/deploy-api.md) | 서버 빌드·배포와 동작 점검 |
 | [공용 Traefik HTTPS 정책](runbooks/traefik-https.md) | 정책 적용과 외부 접속 확인 |
+| [의심 IP 자동 차단](runbooks/ip-block.md) | 차단 목록 확인과 해제, 서명 키와 Grafana 경보 적용, 이상 확인 |
 | [홈 LAN VPN](runbooks/vpn.md) | Tailscale 인증, 배포, 외부 접속 확인 |
 | [관측 설정 복구](runbooks/monitoring.md) | Grafana 수동 복구와 원복, TrueNAS Loki 보관 정책 복구 |
 | [중앙 egress TLS 검사 프록시](runbooks/egress-proxy.md) | 검사 CA 발급, 카나리 게이트, 앱 온보딩, CA 번들 갱신, 긴급 차단, 롤백, LLM 게이트웨이 |
@@ -48,6 +49,7 @@
 ## 진행 중 설계
 
 - [남은 개선 과제](design/active/2026-10-03-followups.md) (2026-10-03)
+- [의심 IP 자동 차단 설계](design/active/2026-12-27-ip-auto-block.md) (2026-12-27)
 
 ## 지난 설계
 

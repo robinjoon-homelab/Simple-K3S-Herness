@@ -17,6 +17,8 @@ k3s의 공통 서비스는 Argo CD(GitOps 동기화), zot(이미지), 공유 Pos
 
 하네스는 `traefik-policy` Application으로 공용 Traefik의 HTTPS 정책을 관리한다. `infrastructure/traefik/resources.yaml`의 `HelmChartConfig`와 공용 HSTS Middleware가 일반 앱·Argo CD·레지스트리에 HTTP→HTTPS 443 전환과 HSTS를 적용한다. cert-manager는 기존 인증서 발급·갱신을 담당한다. push 후 k3s Helm Controller가 Traefik을 갱신하므로 Application의 Synced 상태와 Traefik 적용 완료는 구분한다. Traefik 갱신 중 일시적인 접속 영향이 있을 수 있으며 Argo CD 서버 재시작은 필요하지 않다. 적용 확인은 `docs/runbooks/traefik-https.md`를 따른다.
 
+의심 IP는 `ip-block` Application의 수신 서비스가 Grafana 경보를 받아 7일간 막는다. 차단 목록은 서비스가 만드는 `ip-block/auto-blocked-clients` IngressRoute 하나에 있으며 Git에 선언하지 않는다. 조회와 해제는 `tools/ip_block.py`로만 하고, 수신 서비스나 공개 입구에 해제 기능을 두지 않는다. 운영자가 정한 고정 차단은 `infrastructure/traefik/resources.yaml`에서 따로 관리한다.
+
 공통 워크로드 Chart의 Ingress는 Traefik과 cert-manager TLS를 필수로 사용한다. HTTP 요청은 HTTPS로 전환하고 앱 응답은 HTTPS 경로에서만 제공하며, 워크로드 values로 이 정책을 해제할 수 없다. Ingress가 없는 내부 앱은 계속 지원한다. 상세 계약과 Traefik 사전 조건은 `docs/contracts/workload.md`를 따른다.
 
 CI와 앱 실행용 비밀은 다음처럼 구분한다.
@@ -35,6 +37,7 @@ CI와 앱 실행용 비밀은 다음처럼 구분한다.
 | 앱 추가·배포 구성 수정 | [워크로드 스킬](.agents/skills/homelab-k3s-workloads/SKILL.md), [워크로드 계약](docs/contracts/workload.md) |
 | 하네스 CLI·Chart·공통 인프라 자체 개발 | [워크로드 계약](docs/contracts/workload.md), [테스트](docs/development/testing.md), 해당 [운영 절차](docs/README.md#운영-절차) |
 | 공용 Traefik HTTPS·HSTS 정책 | [정책 적용과 확인](docs/runbooks/traefik-https.md) |
+| 의심 IP 자동 차단 확인·해제·변경 | [운영 절차](docs/runbooks/ip-block.md), [설계](docs/design/active/2026-12-27-ip-auto-block.md) |
 | 홈 네트워크 VPN 설치·인증·접속 확인 | [VPN 운영 절차](docs/runbooks/vpn.md) |
 | SMS와의 연결·허용 정책 확인 | [SMS 외부 계약](docs/contracts/sms.md), [CI 자격증명 연동 절차](docs/runbooks/load-ci-secrets.md); 내부 변경은 SMS 구현 저장소에서 수행 |
 | `load-ci-secrets` Action 수정·소비 앱 CI 연결 | [`load-ci-secrets` Action](docs/contracts/load-ci-secrets.md), [Action 개발과 검증](docs/development/testing.md#공통-action-개발과-검증), [CI 자격증명 연동 절차](docs/runbooks/load-ci-secrets.md) |

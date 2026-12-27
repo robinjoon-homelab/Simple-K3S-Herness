@@ -83,12 +83,15 @@ class MonitoringTest(unittest.TestCase):
     def test_alerts(self):
         groups = json.loads((GRAFANA / "alert-groups.json").read_text())
         self.assertCountEqual([(g["title"], g["interval"], len(g["rules"])) for g in groups], [
-            ("k3s-health", 30, 7), ("home-observability", 60, 4), ("home-destinations", 600, 1)
+            ("k3s-health", 30, 7), ("home-observability", 60, 4), ("home-destinations", 600, 1),
+            ("home-ip-block", 60, 1),
         ])
         rules = [r for g in groups for r in g["rules"]]
-        self.assertEqual(len({r["uid"] for r in rules}), 12)
+        self.assertEqual(len({r["uid"] for r in rules}), 13)
         self.assertEqual(Counter(r["labels"].get("notify") for r in rules),
-                         {None: 7, "urgent": 2, "quiet": 3})
+                         {None: 7, "urgent": 2, "quiet": 4})
+        # 차단 웹훅으로 가는 규칙은 하나뿐이다.
+        self.assertEqual([r["uid"] for r in rules if "action" in r["labels"]], ["hl-ip-block"])
         for rule in rules:
             self.assertIn(rule["condition"], {q["refId"] for q in rule["data"]})
             for query in rule["data"]:
