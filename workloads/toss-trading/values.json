@@ -1,0 +1,118 @@
+{
+  "contractVersion": 1,
+  "metadata": {
+    "name": "toss-trading",
+    "namespace": "toss-trading"
+  },
+  "workload": {
+    "kind": "deployment",
+    "replicas": 1,
+    "containers": [
+      {
+        "name": "app",
+        "image": {
+          "repository": "registry.homelab.robinjoon.xyz/apps/toss-trading",
+          "tag": "sha-02593174ca10679d55bd0f2d15676103f07aaa11-run-52104984087-1"
+        },
+        "ports": [
+          {
+            "name": "http",
+            "containerPort": 8080
+          }
+        ],
+        "env": [
+          {
+            "name": "SPRING_PROFILES_ACTIVE",
+            "value": "prod"
+          },
+          {
+            "name": "DB_PORT",
+            "secretKeyRef": {
+              "name": "shared-db-app",
+              "key": "port"
+            }
+          },
+          {
+            "name": "SPRING_DATASOURCE_URL",
+            "value": "jdbc:postgresql://$(DB_HOST):$(DB_PORT)/toss_trading"
+          },
+          {
+            "name": "SPRING_DATASOURCE_USERNAME",
+            "secretKeyRef": {
+              "name": "shared-db-app",
+              "key": "username"
+            }
+          },
+          {
+            "name": "SPRING_DATASOURCE_PASSWORD",
+            "secretKeyRef": {
+              "name": "shared-db-app",
+              "key": "password"
+            }
+          },
+          {
+            "name": "ADMIN_USERNAME",
+            "secretKeyRef": {
+              "name": "toss-trading-runtime",
+              "key": "username"
+            }
+          },
+          {
+            "name": "ADMIN_PASSWORD",
+            "secretKeyRef": {
+              "name": "toss-trading-runtime",
+              "key": "password"
+            }
+          },
+          {
+            "name": "TRADING_ENCRYPTION_KEY",
+            "secretKeyRef": {
+              "name": "toss-trading-runtime",
+              "key": "encryption-key"
+            }
+          }
+        ]
+      }
+    ],
+    "imagePullSecrets": [
+      {
+        "name": "registry-credentials"
+      }
+    ]
+  },
+  "database": {
+    "name": "toss_trading"
+  },
+  "services": [
+    {
+      "name": "web",
+      "ports": [
+        {
+          "name": "http",
+          "port": 80,
+          "targetPort": "http"
+        }
+      ]
+    }
+  ],
+  "ingresses": [
+    {
+      "name": "public",
+      "service": "web",
+      "rules": [
+        {
+          "host": "toss-trading.homelab.robinjoon.xyz",
+          "paths": [
+            {
+              "path": "/",
+              "servicePort": "http"
+            }
+          ]
+        }
+      ],
+      "tls": {
+        "mode": "cert-manager"
+      }
+    }
+  ]
+}
