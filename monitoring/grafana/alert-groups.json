@@ -1031,7 +1031,7 @@
       {
         "annotations": {
           "action": "여러 서비스가 함께 안 되면 Traefik, 공유기, DNS를, 하나만 안 되면 그 앱의 Pod와 로그를 확인하세요.",
-          "summary": "접속 확인 3번 연속 실패, {{ with $values.C }}{{ if .Value }}응답 코드 {{ .Value }}{{ else }}응답 없음{{ end }}{{ else }}응답 없음{{ end }}",
+          "summary": "{{ if $values.A.Value }}접속 확인 3번 연속 실패, {{ if $values.C.Value }}응답 코드 {{ $values.C }}{{ else }}응답 없음{{ end }}{{ else }}다시 응답해 복구를 확인하는 중{{ end }}",
           "target": "`{{ $labels.app }}`"
         },
         "condition": "B",

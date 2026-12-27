@@ -56,6 +56,7 @@ prometheus.exporter.blackbox "public" {
 		{name = "argocd", address = "https://homelab.robinjoon.xyz/argocd/healthz", service = "argocd-argocd-server-80@kubernetes"},
 		{name = "blog", address = "https://blog.homelab.robinjoon.xyz/actuator/health/readiness", service = "notion-blog-notion-blog-web-http@kubernetes"},
 		{name = "deploy", address = "https://deploy.homelab.robinjoon.xyz/healthz", service = "deploy-api-deploy-api-web-http@kubernetes"},
+		{name = "flowbook", address = "https://flowbook.homelab.robinjoon.xyz/actuator/health", service = "flowbook-flowbook-web-http@kubernetes"},
 		{name = "registry", address = "https://registry.homelab.robinjoon.xyz/readyz", service = "registry-system-zot-5000@kubernetes"},
 		{name = "scraping-platform", address = "https://scraping-platform.homelab.robinjoon.xyz/actuator/health/readiness", service = "scraping-platform-scraping-platform-web-http@kubernetes"},
 		{name = "secrets", address = "https://secrets.homelab.robinjoon.xyz/actuator/health/readiness", service = "sms-sms-web-http@kubernetes"},
