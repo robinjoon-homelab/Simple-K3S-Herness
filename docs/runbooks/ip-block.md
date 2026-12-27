@@ -61,33 +61,8 @@ python3 tools/ip_block.py unexempt <IP>
 
    저장하기 전에 Test로 전송해 성공하는지 확인한다. 시험 경보는 서명만 확인하고 아무도 막지 않는다. 401이면 키나 Timestamp Header가 다르고, 연결 오류면 NAS가 `192.168.0.222`가 아닌 주소로 나가는지 확인한다.
 
-5. 차단 결과, 민감 파일 노출, 앱의 새 목적지를 Slack에 알리는 연락 지점 `homelab-slack-event`를 만든다.
-
-   | 항목 | 값 |
-   | --- | --- |
-   | Integration | Webhook |
-   | URL | `homelab-slack`과 같은 Slack 주소. Grafana에만 입력한다 |
-   | HTTP Method | `homelab-slack`과 같게 |
-   | Max Alerts | `20` |
-   | Custom Payload | [사건 메시지](../../monitoring/grafana/event-message-template.json)의 `template`을 JSON으로 디코딩하고 `__GRAFANA_ORIGIN__`을 Grafana 기본 URL로 바꾼 값 |
-   | Disable resolved message | 켠다. 끄면 차단 1시간 뒤에 해제로 오해할 알림이 간다 |
-
-   Test를 누르면 조치할 일이 없다는 연결 시험 메시지가 Slack에 간다.
-
-6. 알림 정책의 맨 앞에 아래 두 정책을 넣는다. 둘 다 Continue matching을 꺼서 기존 Slack 정책으로 넘어가지 않게 한다. 다른 정책은 바꾸지 않는다.
-
-   | 항목 | 첫째 정책 | 둘째 정책 |
-   | --- | --- | --- |
-   | Matcher | `action = ip-block` | `event =~ .+` |
-   | 연락 지점 | `homelab-ip-block` | `homelab-slack-event` |
-   | Continue matching | 끈다 | 끈다 |
-   | Group by | `alertname`, `ClientHost` | `alertname`, `ip`, `until` |
-   | Group wait | `0s` | `10s` |
-   | Group interval | `1m` | `5m` |
-   | Repeat interval | `1h` | `1d` |
-
-   전송에 실패하면 Grafana가 Group interval마다 다시 보낸다. 둘째 정책의 Repeat interval은 1시간보다 길어야 같은 차단을 두 번 알리지 않는다. Group by에 `ip`와 `until`이 있어 차단은 IP마다 따로 알리고, 이 라벨이 없는 노출과 새 목적지는 규칙마다 메시지 하나로 묶는다.
-
+5. 차단 결과를 Slack에 알리는 연락 지점 `homelab-slack-event`를 [Slack 알림 정책](monitoring.md#slack-알림-정책)의 표대로 만든다. Disable resolved message를 켜지 않으면 차단 1시간 뒤에 해제로 오해할 알림이 간다.
+6. 같은 문서의 정책 표에서 1번과 2번 정책을 맨 앞에 넣는다. 전송에 실패하면 Grafana가 Group interval마다 다시 보낸다.
 7. [경보 그룹](../../monitoring/grafana/alert-groups.json)에서 `hl-ip-block`과 `hl-auth-burst`의 쿼리 A를 Explore에 넣고 지난 7일을 조회한다. 값이 각각 3 이상, 20 이상인 IP가 차단 대상이다. 막히면 안 되는 IP가 있으면 `unblock <IP> --forever`로 먼저 제외한다.
 8. 규칙을 아래 순서대로 만든다. 모두 조회 오류 처리는 `Keep Last State`, 데이터 없음은 `Normal`로 둔다.
    - `hl-ip-blocked`: 평가 간격 30초인 그룹 `home-ip-blocked`에 만든다. 쿼리의 조회 범위 `1h`와 임계값 3600초를 함께 유지한다. 규칙을 만들면 최근 1시간 안에 막은 IP를 한 번 알린다. 그 사이에 푼 IP도 들어갈 수 있으므로 `list`로 확인한다.
@@ -99,7 +74,7 @@ python3 tools/ip_block.py unexempt <IP>
 
 ## 이상할 때 확인할 것
 
-Slack에 대상이 `ip-block`인 `개별 수집 대상 연결 실패`가 오면 수신 서비스가 멈췄거나 새 IP를 막을 수 없는 상태다. 원인은 Pod 상태와 아래 로그에서 찾는다.
+Slack에 `IP 차단 기능 중단`이 오면 수신 서비스가 멈췄거나 새 IP를 막을 수 없는 상태가 15분 넘게 이어진 것이다. `보안 로그 또는 저장소 중단`이 오면 의심 요청을 찾을 기록이 없어 역시 새로 막지 못한다. 앞 알림의 원인은 Pod 상태와 아래 로그에서 찾는다.
 
 수신 서비스는 판단 결과를 한 줄 JSON으로 남긴다. 이 로그는 Loki로 보내지 않으므로 3번의 `kubectl logs`로 본다.
 
@@ -123,4 +98,4 @@ Slack에 대상이 `ip-block`인 `개별 수집 대상 연결 실패`가 오면 
 
 Grafana에서 `hl-ip-block`과 `hl-auth-burst` 규칙을 일시정지하면 새 차단이 멈추고 기존 차단은 만료 시각에 풀린다. 바로 풀려면 IP마다 `unblock`을 실행한다.
 
-기능을 없앨 때는 두 규칙과 `hl-ip-blocked`, 첫째 정책, `homelab-ip-block` 연락 지점을 먼저 지운다. `argocd/managed/apps/ip-block.yaml`, `infrastructure/ip-block`과 [수집 설정](../../infrastructure/monitoring/config.alloy)의 `ip_block` 수집을 지운 변경이 동기화되면 `kubectl --context homelab delete namespace ip-block`으로 남은 차단 목록과 Secret을 지운다.
+기능을 없앨 때는 두 규칙과 `hl-ip-blocked`, `hl-ip-block-down`, 1번 정책, `homelab-ip-block` 연락 지점을 먼저 지운다. `argocd/managed/apps/ip-block.yaml`, `infrastructure/ip-block`과 [수집 설정](../../infrastructure/monitoring/config.alloy)의 `ip_block` 수집을 지운 변경이 동기화되면 `kubectl --context homelab delete namespace ip-block`으로 남은 차단 목록과 Secret을 지운다.
