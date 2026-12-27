@@ -11,7 +11,7 @@ DASHBOARDS = {f"homelab-{name}" for name in ("apps", "requests", "trace")}
 
 class MonitoringTest(unittest.TestCase):
     def test_public_files(self):
-        expected = DASHBOARDS | {"alert-groups", "message-template"}
+        expected = DASHBOARDS | {"alert-groups", "message-template", "event-message-template"}
         self.assertEqual({p.name for p in GRAFANA.iterdir()}, {f"{s}.json" for s in expected})
 
         def check_fields(obj):
@@ -84,14 +84,22 @@ class MonitoringTest(unittest.TestCase):
         groups = json.loads((GRAFANA / "alert-groups.json").read_text())
         self.assertCountEqual([(g["title"], g["interval"], len(g["rules"])) for g in groups], [
             ("k3s-health", 30, 7), ("home-observability", 60, 4), ("home-destinations", 600, 1),
-            ("home-ip-block", 60, 1),
+            ("home-ip-block", 60, 1), ("home-ip-blocked", 30, 1),
         ])
         rules = [r for g in groups for r in g["rules"]]
-        self.assertEqual(len({r["uid"] for r in rules}), 13)
+        self.assertEqual(len({r["uid"] for r in rules}), 14)
         self.assertEqual(Counter(r["labels"].get("notify") for r in rules),
-                         {None: 7, "urgent": 2, "quiet": 4})
-        # 차단 웹훅으로 가는 규칙은 하나뿐이다.
-        self.assertEqual([r["uid"] for r in rules if "action" in r["labels"]], ["hl-ip-block"])
+                         {None: 7, "urgent": 3, "quiet": 4})
+        # action은 차단 웹훅, event는 복구 메시지가 없는 Slack 연락 지점으로 보내는 라벨이다.
+        self.assertEqual({r["uid"] for r in rules if r["labels"].get("action") == "ip-block"},
+                         {"hl-ip-block", "hl-auth-burst"})
+        self.assertEqual({r["uid"]: r["labels"]["event"] for r in rules if "event" in r["labels"]}, {
+            "hl-ip-blocked": "ip-blocked", "hl-sensitive-2xx": "exposure", "hl-egress-new": "new-egress"})
+        for rule in rules:
+            self.assertFalse({"action", "event"} <= set(rule["labels"]))
+            if {"action", "event"} & set(rule["labels"]):
+                # 조회 오류를 차단이나 노출로 알리지 않는다.
+                self.assertEqual((rule["noDataState"], rule["execErrState"]), ("OK", "KeepLast"))
         for rule in rules:
             self.assertIn(rule["condition"], {q["refId"] for q in rule["data"]})
             for query in rule["data"]:
