@@ -4,7 +4,7 @@
 
 ## 정책 요약
 
-`traefik-policy` Application이 `infrastructure/traefik/resources.yaml`을 자동 동기화한다. 이 Application은 자동 동기화와 self-heal을 쓰고 prune은 끈다. 파일은 `kube-system`의 `platform-https-headers` Middleware와 `traefik` HelmChartConfig를 선언한다. `web` 요청은 HTTPS 443으로 영구 리다이렉트하고, `websecure`에는 TLS와 `Strict-Transport-Security: max-age=31536000`을 적용한다. `includeSubDomains`와 `preload`는 쓰지 않는다. 일반 앱, Argo CD, 레지스트리를 포함한 Traefik 웹 접속 전체에 적용된다.
+`traefik-policy` Application이 `infrastructure/traefik/resources.yaml`을 자동 동기화한다. 이 Application은 자동 동기화와 self-heal을 쓰고 prune은 끈다. 파일은 `kube-system`의 `platform-https-headers` Middleware와 `traefik` HelmChartConfig, [출발지 IP 차단](#출발지-ip-차단)에 쓰는 리소스를 선언한다. `web` 요청은 HTTPS 443으로 영구 리다이렉트하고, `websecure`에는 TLS와 `Strict-Transport-Security: max-age=31536000`을 적용한다. `includeSubDomains`와 `preload`는 쓰지 않는다. 일반 앱, Argo CD, 레지스트리를 포함한 Traefik 웹 접속 전체에 적용된다.
 
 인증서 발급과 갱신은 cert-manager가 맡는다. 일반 앱 Chart는 HTTPS Ingress와 Certificate만 만들고 앱별 HTTP Ingress나 Middleware를 만들지 않는다. Argo CD의 기존 Ingress·서버 설정과 관리 주체는 그대로이며 Argo CD 서버를 재시작할 필요는 없다.
 
@@ -73,6 +73,36 @@ Traefik의 외부 LoadBalancer Service는 `externalTrafficPolicy: Local`로 노�
 
 배포 뒤 LAN에서 HTTP와 HTTPS 요청을 보내고 상태 코드와 HSTS를 확인한다. 요청을 보낸 장비의 연결 주소와 Traefik `ClientAddr`에서 포트를 뺀 주소를 대조한다. 주소 자체를 보고서에 남기지 않는다. 두 값이 다르면 NAT와 Service 정책을 확인한다. 전달 헤더를 임의로 신뢰하지 않는다.
 
+## 출발지 IP 차단
+
+`platform-blocked-clients` IngressRoute는 `match`에 적힌 출발지의 HTTPS 요청을 호스트와 경로에 관계없이 403으로 거부한다. 거부 응답은 `platform-deny-all` Middleware가 만든다. 출발지는 연결 상대 주소로 판단하고 `X-Forwarded-For`는 보지 않는다. HTTP 요청은 차단 대상이어도 301로 전환하고, 이어지는 HTTPS 요청을 거부한다. 이 IngressRoute만 바꾸면 Traefik은 재시작하지 않는다.
+
+1. `infrastructure/traefik/resources.yaml`에서 `platform-blocked-clients`의 `match`를 고친다. 주소는 하나씩 적고 대역은 쓰지 않는다. 추가할 주소가 운영자의 접속 주소가 아닌지 먼저 확인한다.
+   - 추가: ``ClientIP(`주소1`) || ClientIP(`주소2`)``처럼 `||`로 잇는다.
+   - 해제: 해제할 주소의 `ClientIP` 항목을 뺀다. 마지막 주소를 해제할 때는 ``ClientIP(`255.255.255.255`)``로 바꾼다. `match`는 비워 둘 수 없고, 이 주소는 출발지로 쓰이지 않는다.
+2. `tests/test_traefik_policy.py`의 `blocked` 목록을 같은 순서로 고치고 `python3 -m unittest tests.test_traefik_policy`를 실행한다.
+3. 변경이 `main`에 반영되면 동기화 상태와 클러스터의 규칙을 확인한다.
+
+   ```bash
+   kubectl --context homelab -n argocd get application traefik-policy \
+     -o jsonpath='{.status.sync.status}{"\n"}{.status.sync.revision}{"\n"}'
+   kubectl --context homelab -n kube-system get ingressroutes.traefik.io platform-blocked-clients \
+     -o jsonpath='{.spec.routes[*].match}{"\n"}'
+   ```
+
+4. Grafana의 Loki에서 거부한 요청을 확인한다. 앱이 보낸 403은 `RouterName`이 달라 섞이지 않는다. 차단 대상이 다시 요청하기 전에는 결과가 없다. 거부한 요청은 Traefik의 Prometheus 요청 수에 포함되지 않는다.
+
+   ```logql
+   sum by (ClientHost, DownstreamStatus) (count_over_time({job="traefik"} | json | kind="access" | RouterName=~"kube-system-platform-blocked-clients-.+" [1h]))
+   ```
+
+`match`에서 주소를 빼면 동기화와 함께 차단이 풀린다. 파일에서 IngressRoute를 통째로 지우면 차단이 풀리지 않는다. Application의 prune이 꺼져 있고 리소스에도 `Prune=false`가 있어 클러스터에 남은 IngressRoute가 계속 거부하기 때문이다. 리소스를 없애려면 파일에서 지운 변경이 동기화된 뒤 아래 순서로 직접 삭제한다. 파일에 남아 있을 때 삭제하면 self-heal이 다시 만든다.
+
+```bash
+kubectl --context homelab -n kube-system delete ingressroutes.traefik.io platform-blocked-clients
+kubectl --context homelab -n kube-system delete middlewares.traefik.io platform-deny-all
+```
+
 ## 인프라 로그 확인
 
 Traefik은 HTTP(S) 요청을 처리한 뒤 상태 코드나 라우팅 성공 여부로 거르지 않고 JSON 한 줄을 남긴다. HTTP 리다이렉트도 내부 라우터를 거치므로 `addInternals`를 켠다. 경로, 쿼리, 헤더와 본문은 접근 로그에 넣지 않는다. 경로 분류는 별도의 보안 기록에서 확인한다. TLS 협상 단계에서 끝난 연결도 HTTP 요청 수에 포함되지 않는다.
@@ -104,7 +134,7 @@ sum by (PathClass) (count_over_time({job="traefik"} | json | kind="security" [5m
 - `RedirectClass`는 같은 호스트·경로의 HTTP→HTTPS 전환(`https_upgrade`), 로그인 경로(`login`), 외부 이동(`external`), 기타 내부 이동(`local`), 판별 불가(`missing`), 이동 없음(`none`)이다. 301·302 상태만으로 앱 응답을 단정하지 않는다. 같은 `TraceId`의 접근 기록에서 `OriginStatus`와 `DownstreamStatus`를 비교한다. `ContentClass`는 응답 콘텐츠 유형, `ResponseBytes`는 미들웨어가 쓴 바이트 수다. 전송 인코딩 이후의 크기와 다를 수 있다. 스트림에는 세 필드가 없다.
 - `QueryCount`는 구분자로 센 항목 수다. `QueryClass`는 리다이렉트, 자격증명, 검색, 페이지 이동, 스크립트·SQL 패턴 등을 분류한다. 경로와 쿼리는 각각 앞 4096바이트, 경로는 최대 12개 구간을 쓰며 초과하면 `TargetTruncated=true`다.
 - `RequestHeaders`와 `ResponseHeaders`는 메서드 재정의, 인증 방식, 교차 사이트 요청, 절대 주소 리다이렉트, HttpOnly가 없는 쿠키 등 첫 번째 일치 신호만 남긴다. `RequestBody`와 `ResponseBody`는 실제 통과한 텍스트·JSON·XML·폼의 앞 4096바이트에서 자격증명, 경로 이동, SQL·스크립트 패턴을 찾는다. 원문을 별도 파일이나 로그에 쓰지 않는다. `RequestTruncated`와 `ResponseTruncated`는 버린 뒷부분이 있음을 뜻한다.
-- `none`은 검사 범위에 일치 신호가 없는 경우다. `empty`, `unread`, `encoded`, `unsupported`, `invalid`는 각각 빈 데이터, 읽지 못한 데이터, 인코딩된 본문, 미지원 형식, 디코딩 오류다. CONNECT, 프로토콜 전환, gRPC와 명시적 SSE 요청은 연결을 감싸지 않고 `stream`으로 표시한다. 이때 응답 상태는 접근 기록에서 확인한다. 탐지 결과로 요청을 차단하지 않는다.
+- `none`은 검사 범위에 일치 신호가 없는 경우다. `empty`, `unread`, `encoded`, `unsupported`, `invalid`는 각각 빈 데이터, 읽지 못한 데이터, 인코딩된 본문, 미지원 형식, 디코딩 오류다. CONNECT, 프로토콜 전환, gRPC와 명시적 SSE 요청은 연결을 감싸지 않고 `stream`으로 표시한다. 이때 응답 상태는 접근 기록에서 확인한다. 탐지 결과로 요청을 차단하지 않는다. 차단은 운영자가 정한 [출발지 IP 목록](#출발지-ip-차단)만 따른다.
 - TLS 협상 실패, Traefik을 통하지 않는 내부 통신과 TLS 패스스루는 HTTP 미들웨어의 범위 밖이다. 공통 송신 프록시는 이미 원본 경로를 제외한 메타데이터만 제공한다. 헤더와 본문을 분석하려면 프록시 자체의 처리 지점에 별도 구현이 필요하다.
 
 ## Traefik과 Alloy 업그레이드 전 필수 검사
