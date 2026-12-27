@@ -133,6 +133,18 @@ class MonitoringTest(unittest.TestCase):
             self.assertEqual(set(re.findall(r"traefik_service_requests_total(?:{[^}]*})?(\[\S+\] offset \S+?)\)", expr)),
                              {"[10m] offset 5m"})
         self.assertIn("unless on (service) count_over_time(", errors["A"])
+        # 접속 확인 대상이 아닌 앱은 Pod로 판단한다. 두 조건에 모두 걸리는 앱도 한 번만 알린다.
+        down = rules["hl-service-down"]["data"][0]["model"]["expr"]
+        self.assertIn("unless on (service) count_over_time(probe_success[1h])", down)
+        self.assertIn('kube_pod_container_resource_requests{container="app"}', down)
+        self.assertIn("min_over_time(kube_deployment_spec_replicas[5m])) > 0", down)
+        self.assertIn("eq $values.A.Value 2.0", rules["hl-service-down"]["annotations"]["summary"])
+        self.assertIn("max by (cn)", rules["hl-cert-expiring"]["data"][0]["model"]["expr"])
+
+    def test_dashboards_do_not_list_apps(self):
+        for name in DASHBOARDS:
+            for app in ("agent-docs", "notion-blog", "scraping-platform"):
+                self.assertNotIn(app, (GRAFANA / f"{name}.json").read_text())
 
     def test_message(self):
         template = json.loads((GRAFANA / "message-template.json").read_text())["template"]

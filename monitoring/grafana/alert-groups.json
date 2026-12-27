@@ -767,7 +767,7 @@
                 "uid": "homelab-loki"
               },
               "editorMode": "code",
-              "expr": "(sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{.dest}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [10m])) unless on(source,dest) sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{.dest}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))) and on(source) sum by (source) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{.dest}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))",
+              "expr": "(sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{regexReplaceAll \"^productionresultssa[0-9]{1,2}[.]\" .dest \"productionresultssaN.\"}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [10m])) unless on(source,dest) sum by (source,dest) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{regexReplaceAll \"^productionresultssa[0-9]{1,2}[.]\" .dest \"productionresultssaN.\"}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))) and on(source) sum by (source) (count_over_time({cluster=\"k3s\",job=\"central-egress\"} |= `\"kind\":\"access\"` | json source=\"SourceApp\",dest=\"RequestHost\",dstip=\"DestinationIP\" | __error__=\"\" | label_format dest=`{{if .dest}}{{regexReplaceAll \"^productionresultssa[0-9]{1,2}[.]\" .dest \"productionresultssaN.\"}}{{else}}{{.dstip}}{{end}}` | source!~\"unknown|scraping-platform\" | source!=\"\" | dest!=\"\" | keep source,dest [7d] offset 10m))",
               "instant": true,
               "intervalMs": 30000,
               "maxDataPoints": 1000,
@@ -1031,7 +1031,7 @@
       {
         "annotations": {
           "action": "여러 서비스가 함께 안 되면 Traefik, 공유기, DNS를, 하나만 안 되면 그 앱의 Pod와 로그를 확인하세요.",
-          "summary": "{{ if $values.A.Value }}접속 확인 3번 연속 실패, {{ if $values.C.Value }}응답 코드 {{ $values.C }}{{ else }}응답 없음{{ end }}{{ else }}다시 응답해 복구를 확인하는 중{{ end }}",
+          "summary": "{{ if $values.A.Value }}{{ if eq $values.A.Value 2.0 }}준비된 Pod가 5분 동안 없음{{ else }}접속 확인 3번 연속 실패, {{ if $values.C.Value }}응답 코드 {{ $values.C }}{{ else }}응답 없음{{ end }}{{ end }}{{ else }}정상으로 돌아와 복구를 확인하는 중{{ end }}",
           "target": "`{{ $labels.app }}`"
         },
         "condition": "B",
@@ -1044,7 +1044,7 @@
                 "uid": "homelab-vm"
               },
               "editorMode": "code",
-              "expr": "(1 - max by (app,service) (max_over_time(probe_success[3m]))) unless (max by (app,service) (max_over_time(probe_success[3m])) == 0 and sum by (app,service) (count_over_time(probe_success[3m])) < 3)",
+              "expr": "((1 - max by (app,service) (max_over_time(probe_success[3m]))) unless (max by (app,service) (max_over_time(probe_success[3m])) == 0 and sum by (app,service) (count_over_time(probe_success[3m])) < 3)) or (max by (app,service) (label_replace(label_replace((2 * (max by (namespace,deployment) (max_over_time(kube_deployment_status_replicas_available[5m])) == bool 0) unless (max by (namespace,deployment) (max_over_time(kube_deployment_status_replicas_available[5m])) == 0 and sum by (namespace,deployment) (count_over_time(kube_deployment_status_replicas_available[5m])) < 9)) and on (namespace,deployment) min by (namespace,deployment) (min_over_time(kube_deployment_spec_replicas[5m])) > 0 and on (namespace,deployment) label_replace(max by (namespace) (last_over_time(kube_pod_container_resource_requests{container=\"app\"}[1h])), \"deployment\", \"$1\", \"namespace\", \"(.+)\"), \"app\", \"$1\", \"namespace\", \"(.+)\"), \"service\", \"$1-$1-web-http@kubernetes\", \"namespace\", \"(.+)\")) unless on (service) count_over_time(probe_success[1h]))",
               "instant": true,
               "intervalMs": 30000,
               "maxDataPoints": 1000,
@@ -1551,7 +1551,7 @@
         "annotations": {
           "action": "cert-manager의 Certificate와 Challenge 상태에서 발급 오류를 확인하세요.",
           "summary": "공개 인증서가 {{ printf \"%.0f\" $values.A.Value }}일 뒤 만료됩니다. 정상이면 30일 전에 갱신됩니다.",
-          "target": "`{{ $labels.app }}`"
+          "target": "`{{ $labels.cn }}`"
         },
         "condition": "B",
         "data": [
@@ -1563,7 +1563,7 @@
                 "uid": "homelab-vm"
               },
               "editorMode": "code",
-              "expr": "(min by (app) (last_over_time(probe_ssl_earliest_cert_expiry[1h])) - time()) / 86400",
+              "expr": "(max by (cn) (last_over_time(traefik_tls_certs_not_after[1h])) - time()) / 86400",
               "instant": true,
               "intervalMs": 30000,
               "maxDataPoints": 1000,

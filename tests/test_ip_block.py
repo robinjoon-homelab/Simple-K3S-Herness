@@ -568,6 +568,8 @@ class AlertRuleTest(unittest.TestCase):
         self.assertNotIn("vector(0)", expr)
         self.assertEqual((expr.count("[7d] offset 10m"), expr.count("[10m]")), (2, 1))
         self.assertEqual(expr.count('source!~"unknown|scraping-platform"'), 3)
+        # GitHub Actions 결과 저장소는 요청마다 번호가 바뀌므로 한 목적지로 본다. 비교하는 세 곳이 같아야 한다.
+        self.assertEqual(expr.count('{{regexReplaceAll "^productionresultssa[0-9]{1,2}[.]" .dest "productionresultssaN."}}'), 3)
         self.assertEqual(limit, {"params": [0], "type": "gt"})
 
     def test_event_message(self):

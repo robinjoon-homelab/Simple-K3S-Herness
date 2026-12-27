@@ -58,13 +58,11 @@ TrueNAS가 자동 생성하던 구형 `home.json`은 복구 대상에서 제외�
 
 연락 지점의 Test를 누르면 조치할 일이 없다는 시험 메시지가 Slack에 간다.
 
-## 접속 확인 대상 추가
+## 새 앱의 알림과 대시보드
 
-공개 Ingress가 있는 앱을 추가하면 [수집 설정](../../infrastructure/monitoring/config.alloy)의 `prometheus.exporter.blackbox "public"`에 한 줄을 넣는다. 넣지 않으면 그 앱의 접속 불가와 인증서 만료를 알리지 않는다. 오류 급증은 대상에 없어도 알린다.
+공통 Chart로 배포한 앱은 따로 등록할 것이 없다. 배포하면 준비 확인과 요청 추적이 붙고, 운영 현황 대시보드의 앱 목록에 나온다. 서비스 접속 불가, 오류 급증, 인증서 갱신 실패, 앱 반복 재시작 알림도 바로 적용된다. 앱은 `app` 컨테이너로 알아본다.
 
-1. 로그인 없이 200을 돌려주는 경로를 고른다. DB 연결까지 보는 준비 상태 경로가 있으면 먼저 고른다. 리디렉션은 실패로 본다.
-2. `service`에는 Traefik 지표 `traefik_service_requests_total`의 `service` 라벨을 그대로 적는다. 일반 앱은 `<namespace>-<Service 이름>-<포트 이름>@kubernetes`다.
-3. 병합하면 Alloy가 재시작한다. Explore에서 `probe_success{app="<name>"}`이 1인지 확인한다.
+공개 주소로 직접 접속하는 확인은 [수집 설정](../../infrastructure/monitoring/config.alloy)의 `prometheus.exporter.blackbox "public"`에 적힌 10곳만 한다. 나머지 앱은 준비된 Pod가 5분 동안 없을 때 서비스 접속 불가로 알린다. 목록에 있는 앱의 호스트나 경로를 바꾸면 이 목록도 함께 고친다.
 
 접속 확인을 모두 없앨 때는 `hl-collect-stopped`를 먼저 지운다.
 

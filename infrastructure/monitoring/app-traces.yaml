@@ -20,10 +20,7 @@ spec:
   ingress:
     - from:
         - namespaceSelector:
-            matchExpressions:
-              - key: kubernetes.io/metadata.name
-                operator: In
-                values: [agent-docs, agent-mailbox, deploy-api, notion-blog, scraping-platform, sms]
+            matchLabels: {simple-k3s-harness.dev/workload: "true"}
       ports: [{protocol: TCP, port: 4318}]
   egress:
     - to:

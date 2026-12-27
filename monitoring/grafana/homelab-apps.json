@@ -1299,7 +1299,7 @@
               },
               "direction": "backward",
               "editorMode": "code",
-              "expr": "{cluster=\"k3s\",job=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\",event!=\"sms_audit\"} |= `\"kind\":\"audit\"` | json action=\"Action\",result=\"Result\" | __error__=\"\" | result=~`${result:raw}` | action=~`${action:raw}` | line_format `{\"App\":\"{{.job}}\",\"Action\":\"{{.action}}\",\"Result\":\"{{.result}}\"}`",
+              "expr": "{cluster=\"k3s\",container=\"app\",event!=\"sms_audit\"} |= `\"kind\":\"audit\"` | json action=\"Action\",result=\"Result\" | __error__=\"\" | result=~`${result:raw}` | action=~`${action:raw}` | line_format `{\"App\":\"{{.job}}\",\"Action\":\"{{.action}}\",\"Result\":\"{{.result}}\"}`",
               "maxLines": 200,
               "queryType": "range",
               "refId": "A"
@@ -2069,7 +2069,7 @@
                 "type": "prometheus",
                 "uid": "homelab-vm"
               },
-              "expr": "sum by(namespace)(rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\",namespace=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\"}[5m]))",
+              "expr": "sum by(namespace)(rate(container_cpu_usage_seconds_total{container!=\"\",container!=\"POD\"}[5m])) and on(namespace) kube_pod_container_info{container=\"app\"}",
               "legendFormat": "{{namespace}}",
               "refId": "A"
             },
@@ -2078,7 +2078,7 @@
                 "type": "prometheus",
                 "uid": "homelab-vm"
               },
-              "expr": "sum by(namespace)(kube_pod_container_resource_requests{resource=\"cpu\",namespace=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\"})",
+              "expr": "sum by(namespace)(kube_pod_container_resource_requests{resource=\"cpu\"}) and on(namespace) kube_pod_container_info{container=\"app\"}",
               "legendFormat": "{{namespace}} 요청량",
               "refId": "B"
             }
@@ -2121,7 +2121,7 @@
                 "type": "prometheus",
                 "uid": "homelab-vm"
               },
-              "expr": "sum by(namespace)(container_memory_working_set_bytes{container!=\"\",container!=\"POD\",namespace=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\"})",
+              "expr": "sum by(namespace)(container_memory_working_set_bytes{container!=\"\",container!=\"POD\"}) and on(namespace) kube_pod_container_info{container=\"app\"}",
               "legendFormat": "{{namespace}}",
               "refId": "A"
             },
@@ -2130,7 +2130,7 @@
                 "type": "prometheus",
                 "uid": "homelab-vm"
               },
-              "expr": "sum by(namespace)(kube_pod_container_resource_requests{resource=\"memory\",namespace=~\"agent-docs|agent-mailbox|deploy-api|notion-blog|scraping-platform|sms\"})",
+              "expr": "sum by(namespace)(kube_pod_container_resource_requests{resource=\"memory\"}) and on(namespace) kube_pod_container_info{container=\"app\"}",
               "legendFormat": "{{namespace}} 요청량",
               "refId": "B"
             }

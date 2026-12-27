@@ -503,12 +503,12 @@
         "tracing": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["javaApps", "deployApi"],
+          "required": ["excludedApps", "deployApi"],
           "properties": {
-            "javaApps": {
-              "type": "array",
-              "uniqueItems": true,
-              "items": {"enum": ["agent-docs", "agent-mailbox", "notion-blog", "scraping-platform", "sms"]}
+            "excludedApps": {
+              "type": "object",
+              "propertyNames": {"pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"},
+              "additionalProperties": {"type": "string", "minLength": 1}
             },
             "deployApi": {"type": "boolean"}
           }

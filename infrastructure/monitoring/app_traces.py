@@ -14,14 +14,15 @@ from db_shape import summarize
 from google.protobuf.message import DecodeError
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
-SERVICES = {"agent-docs", "agent-mailbox", "deploy-api", "notion-blog", "scraping-platform", "sms"}
+APP = r"[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?"
+POD = re.compile(rf"({APP})-[a-z0-9]{{8,10}}-[a-z0-9]{{5}}")
+# 공통 Chart가 만드는 앱의 Service 주소와 공개 주소만 남긴다.
+APP_PEER = re.compile(rf"(?P<app>{APP})-web\.(?P=app)\.svc(?:\.cluster\.local)?|{APP}\.homelab\.robinjoon\.xyz")
 PEERS = {
     "api.github.com", "raw.githubusercontent.com", "github.com", "api.notion.com",
     "api.openai.com", "api.anthropic.com", "llm.internal", "oauth2.googleapis.com",
     "accounts.google.com", "www.googleapis.com", "generativelanguage.googleapis.com",
     "shared-db-rw.database-system.svc.cluster.local",
-} | {f"{name}-web.{name}.svc{suffix}" for name in SERVICES for suffix in ("", ".cluster.local")} | {
-    f"{name}.homelab.robinjoon.xyz" for name in ("agent-docs", "agent-mailbox", "deploy", "blog", "scraping-platform", "secrets")
 }
 METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE"}
 DB_OPS = set("SELECT INSERT UPDATE DELETE MERGE CALL EXECUTE BEGIN COMMIT ROLLBACK SET SHOW WITH CREATE DROP ALTER TRUNCATE COPY EXPLAIN BATCH SAVEPOINT RELEASE".split())
@@ -31,6 +32,16 @@ LABELS = {"job": "app-traces", "cluster": "k3s"}
 
 def attributes(items):
     return {item.key: item.value.string_value or item.value.int_value for item in items}
+
+
+def from_app(service, pod):
+    """앱 이름을 목록으로 두지 않는다. 이름 형식과, Pod 이름이 그 앱의 Deployment에서 나왔는지만 본다."""
+    match = POD.fullmatch(pod) if isinstance(pod, str) else None
+    return match is not None and match[1] == service
+
+
+def allowed_peer(peer):
+    return isinstance(peer, str) and (peer in PEERS or APP_PEER.fullmatch(peer) is not None)
 
 
 def project(service, pod, span):
@@ -57,7 +68,7 @@ def project(service, pod, span):
         "StartedAt": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(seconds)) + f".{ns:09d}Z",
         "StartMs": start / 1e6, "DurationMs": (end - start) / 1e6,
         "SpanKind": kind, "Service": service, "Pod": pod, "Operation": operation,
-        "Peer": peer if peer in PEERS else "database" if is_db else "external" if kind == "CLIENT" and method else "",
+        "Peer": peer if allowed_peer(peer) else "database" if is_db else "external" if kind == "CLIENT" and method else "",
         "DbOperation": operation if is_db else "",
         "DbShape": shape, "DbFingerprint": fingerprint,
         "HttpStatus": status if isinstance(status, int) and 100 <= status <= 599 else 0,
@@ -69,8 +80,7 @@ def records(body):
     for resource in ExportTraceServiceRequest.FromString(body).resource_spans:
         attrs = attributes(resource.resource.attributes)
         service, pod = attrs.get("service.name"), attrs.get("k8s.pod.name")
-        if service not in SERVICES or not isinstance(pod, str) or not re.fullmatch(
-                service + r"-[a-z0-9]{8,10}-[a-z0-9]{5}", pod):
+        if not from_app(service, pod):
             continue
         for scope in resource.scope_spans:
             for span in scope.spans:

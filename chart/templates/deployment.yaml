@@ -2,7 +2,10 @@
 {{- $egressEnabled := include "homelab.egress.enabled" . }}
 {{- $defaults := required "platform.resourceRequests is required" (.Values.platform | default dict).resourceRequests }}
 {{- $tracing := .Values.platform.tracing | default dict }}
-{{- $java := and (not (empty $egressEnabled)) (has .Values.metadata.name ($tracing.javaApps | default list)) }}
+{{- $hasApp := false }}
+{{- range .Values.workload.containers }}{{- if eq .name "app" }}{{- $hasApp = true }}{{- end }}{{- end }}
+{{- /* JVM이 아닌 앱은 JAVA_TOOL_OPTIONS를 읽지 않으므로 기본으로 붙인다. deploy-api는 Python 계측을 쓴다. */}}
+{{- $java := and (not (empty $egressEnabled)) $hasApp (ne .Values.metadata.name "deploy-api") (not (hasKey ($tracing.excludedApps | default dict) .Values.metadata.name)) }}
 {{- $python := and $egressEnabled (eq .Values.metadata.name "deploy-api") $tracing.deployApi }}
 apiVersion: apps/v1
 kind: Deployment
@@ -94,7 +97,7 @@ spec:
             requests:
               cpu: {{ $requests.cpu | default $defaults.cpu | quote }}
               memory: {{ $requests.memory | default $defaults.memory | quote }}
-          {{- if $instrument }}
+          {{- if $app }}
           {{- range .ports }}
           {{- if eq .name "http" }}
           readinessProbe:
