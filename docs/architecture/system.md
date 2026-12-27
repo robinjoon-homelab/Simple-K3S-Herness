@@ -95,6 +95,10 @@ OpenBao, Spring Cloud Config Server, ARC, DinD 러너 인프라는 운영 범위
 
 cert-manager는 기존 인증서 발급·갱신을 담당한다. 일반 앱 Chart는 HTTPS Ingress와 Certificate를 선언하고 앱별 HTTP Ingress·Middleware는 만들지 않는다. Argo CD 자신의 Ingress·서버 설정과 관리 주체는 유지하며 서버 재시작도 필요하지 않다. 정책 적용에는 Traefik의 자동 rollout이 따르고 일시적인 접속 영향이 있을 수 있다. Application 동기화와 Helm Controller의 적용·rollout 완료는 별도로 확인한다. 배포 확인 절차와 실제 검증 기록은 [정책 적용과 확인](../runbooks/traefik-https.md)을 따른다.
 
+## 의심 IP 자동 차단
+
+NAS의 Grafana가 Loki 기록으로 의심 IP를 찾아 `ip-block` Application의 수신 서비스에 서명한 웹훅을 보낸다. 수신 서비스는 자기 namespace의 IngressRoute를 고치고, Traefik이 그 IP의 HTTPS 요청을 403으로 거부한다. 수신 서비스는 공개 Ingress 없이 NAS의 요청만 받는다. 해제는 운영자가 CLI로 Kubernetes API에 직접 한다. 수신 서비스나 Grafana가 멈추면 새 차단과 만료 처리만 멈추고 기존 차단과 일반 앱 접속은 유지된다. 공용 Traefik의 접속 정책에 속하므로 시스템 관계도에는 따로 그리지 않는다. 절차는 [의심 IP 자동 차단](../runbooks/ip-block.md)을 따른다.
+
 ## 홈 LAN 접근용 VPN
 
 Tailscale Operator와 Connector는 하네스의 인프라 Application으로 관리한다. 외부 개인 기기에서 k3s 안의 단일 서브넷 라우터를 거쳐 `192.168.0.0/24` 전체로 접근한다. 계정과 tailnet 접근 정책·경로 승인은 Tailscale 관리 서비스가 소유하며, Operator OAuth 자격증명은 Git 밖의 Kubernetes Secret에 등록한다. SMS나 공유 DB를 사용하지 않는다.

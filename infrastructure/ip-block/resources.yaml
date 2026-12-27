@@ -1,0 +1,139 @@
+# 자동 차단 IngressRoute가 참조한다. 없으면 Traefik이 라우터를 만들지 못해 차단이 풀린다.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: deny-all
+  namespace: ip-block
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  ipAllowList:
+    sourceRange:
+      - 255.255.255.255/32
+    rejectStatusCode: 403
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ip-block
+  namespace: ip-block
+---
+# 차단 목록(auto-blocked-clients)은 수신 서비스가 만든다. Git에 선언하면 self-heal이 목록을 되돌린다.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ip-block
+  namespace: ip-block
+rules:
+  - apiGroups: [traefik.io]
+    resources: [ingressroutes]
+    resourceNames: [auto-blocked-clients]
+    verbs: [get, update]
+  # create는 이름으로 제한할 수 없다.
+  - apiGroups: [traefik.io]
+    resources: [ingressroutes]
+    verbs: [create]
+  - apiGroups: [traefik.io]
+    resources: [middlewares]
+    resourceNames: [deny-all]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ip-block
+  namespace: ip-block
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ip-block
+subjects:
+  - kind: ServiceAccount
+    name: ip-block
+    namespace: ip-block
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ip-block
+  namespace: ip-block
+spec:
+  type: NodePort
+  # NetworkPolicy가 NAS 주소를 확인할 수 있도록 출발지를 보존한다.
+  externalTrafficPolicy: Local
+  selector: {app: ip-block}
+  ports:
+    - {name: webhook, port: 8080, targetPort: webhook, nodePort: 30922}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ip-block
+  namespace: ip-block
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - ipBlock: {cidr: 192.168.0.222/32}
+      ports: [{protocol: TCP, port: 8080}]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # Kubernetes API
+    - to:
+        - ipBlock: {cidr: 192.168.0.195/32}
+      ports: [{protocol: TCP, port: 6443}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ip-block
+  namespace: ip-block
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: ip-block}
+  template:
+    metadata:
+      labels: {app: ip-block}
+    spec:
+      serviceAccountName: ip-block
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: receiver
+          image: python:3.13.17-slim-trixie@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962
+          command: [python, -B, /config/receiver.py]
+          ports:
+            - {name: webhook, containerPort: 8080}
+          readinessProbe:
+            tcpSocket: {port: webhook}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: code, mountPath: /config, readOnly: true}
+            - {name: webhook, mountPath: /etc/webhook, readOnly: true}
+      volumes:
+        - name: code
+          configMap: {name: ip-block-code}
+        # 운영자가 SMS에서 만든다. 만들 때까지 Pod는 시작하지 않고 기다린다.
+        - name: webhook
+          secret:
+            secretName: grafana-webhook
+            items:
+              - {key: hmac-secret, path: hmac-secret}

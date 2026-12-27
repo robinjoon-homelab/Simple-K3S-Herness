@@ -75,7 +75,7 @@ Traefik의 외부 LoadBalancer Service는 `externalTrafficPolicy: Local`로 노�
 
 ## 출발지 IP 차단
 
-`platform-blocked-clients` IngressRoute는 `match`에 적힌 출발지의 HTTPS 요청을 호스트와 경로에 관계없이 403으로 거부한다. 거부 응답은 `platform-deny-all` Middleware가 만든다. 출발지는 연결 상대 주소로 판단하고 `X-Forwarded-For`는 보지 않는다. HTTP 요청은 차단 대상이어도 301로 전환하고, 이어지는 HTTPS 요청을 거부한다. 이 IngressRoute만 바꾸면 Traefik은 재시작하지 않는다.
+`platform-blocked-clients` IngressRoute는 `match`에 적힌 출발지의 HTTPS 요청을 호스트와 경로에 관계없이 403으로 거부한다. 거부 응답은 `platform-deny-all` Middleware가 만든다. 출발지는 연결 상대 주소로 판단하고 `X-Forwarded-For`는 보지 않는다. HTTP 요청은 차단 대상이어도 301로 전환하고, 이어지는 HTTPS 요청을 거부한다. 이 IngressRoute만 바꾸면 Traefik은 재시작하지 않는다. 경보로 막은 IP는 이 목록이 아니라 [의심 IP 자동 차단](ip-block.md)에서 확인하고 푼다.
 
 1. `infrastructure/traefik/resources.yaml`에서 `platform-blocked-clients`의 `match`를 고친다. 주소는 하나씩 적고 대역은 쓰지 않는다. 추가할 주소가 운영자의 접속 주소가 아닌지 먼저 확인한다.
    - 추가: ``ClientIP(`주소1`) || ClientIP(`주소2`)``처럼 `||`로 잇는다.
@@ -134,7 +134,7 @@ sum by (PathClass) (count_over_time({job="traefik"} | json | kind="security" [5m
 - `RedirectClass`는 같은 호스트·경로의 HTTP→HTTPS 전환(`https_upgrade`), 로그인 경로(`login`), 외부 이동(`external`), 기타 내부 이동(`local`), 판별 불가(`missing`), 이동 없음(`none`)이다. 301·302 상태만으로 앱 응답을 단정하지 않는다. 같은 `TraceId`의 접근 기록에서 `OriginStatus`와 `DownstreamStatus`를 비교한다. `ContentClass`는 응답 콘텐츠 유형, `ResponseBytes`는 미들웨어가 쓴 바이트 수다. 전송 인코딩 이후의 크기와 다를 수 있다. 스트림에는 세 필드가 없다.
 - `QueryCount`는 구분자로 센 항목 수다. `QueryClass`는 리다이렉트, 자격증명, 검색, 페이지 이동, 스크립트·SQL 패턴 등을 분류한다. 경로와 쿼리는 각각 앞 4096바이트, 경로는 최대 12개 구간을 쓰며 초과하면 `TargetTruncated=true`다.
 - `RequestHeaders`와 `ResponseHeaders`는 메서드 재정의, 인증 방식, 교차 사이트 요청, 절대 주소 리다이렉트, HttpOnly가 없는 쿠키 등 첫 번째 일치 신호만 남긴다. `RequestBody`와 `ResponseBody`는 실제 통과한 텍스트·JSON·XML·폼의 앞 4096바이트에서 자격증명, 경로 이동, SQL·스크립트 패턴을 찾는다. 원문을 별도 파일이나 로그에 쓰지 않는다. `RequestTruncated`와 `ResponseTruncated`는 버린 뒷부분이 있음을 뜻한다.
-- `none`은 검사 범위에 일치 신호가 없는 경우다. `empty`, `unread`, `encoded`, `unsupported`, `invalid`는 각각 빈 데이터, 읽지 못한 데이터, 인코딩된 본문, 미지원 형식, 디코딩 오류다. CONNECT, 프로토콜 전환, gRPC와 명시적 SSE 요청은 연결을 감싸지 않고 `stream`으로 표시한다. 이때 응답 상태는 접근 기록에서 확인한다. 탐지 결과로 요청을 차단하지 않는다. 차단은 운영자가 정한 [출발지 IP 목록](#출발지-ip-차단)만 따른다.
+- `none`은 검사 범위에 일치 신호가 없는 경우다. `empty`, `unread`, `encoded`, `unsupported`, `invalid`는 각각 빈 데이터, 읽지 못한 데이터, 인코딩된 본문, 미지원 형식, 디코딩 오류다. CONNECT, 프로토콜 전환, gRPC와 명시적 SSE 요청은 연결을 감싸지 않고 `stream`으로 표시한다. 이때 응답 상태는 접근 기록에서 확인한다. 이 미들웨어는 요청을 차단하지 않는다. 차단은 [출발지 IP 차단](#출발지-ip-차단)의 고정 목록과, `PathClass` 기록을 근거로 하는 [의심 IP 자동 차단](ip-block.md)이 맡는다.
 - TLS 협상 실패, Traefik을 통하지 않는 내부 통신과 TLS 패스스루는 HTTP 미들웨어의 범위 밖이다. 공통 송신 프록시는 이미 원본 경로를 제외한 메타데이터만 제공한다. 헤더와 본문을 분석하려면 프록시 자체의 처리 지점에 별도 구현이 필요하다.
 
 ## Traefik과 Alloy 업그레이드 전 필수 검사
