@@ -1,6 +1,7 @@
 """Offline policy checks; opt into real-chart rendering with TRAEFIK_POLICY_TEST_CHART."""
 
 import hashlib
+import ipaddress
 import json
 import os
 import shutil
@@ -40,14 +41,21 @@ class TraefikPolicyTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.resources = parse_yaml_documents(RESOURCES.read_text())
-        cls.middleware = next(r for r in cls.resources if r["kind"] == "Middleware")
+        cls.middleware = cls.resource("Middleware", "platform-https-headers")
         cls.config = next(r for r in cls.resources if r["kind"] == "HelmChartConfig")
         cls.values = parse_yaml_documents(cls.config["spec"]["valuesContent"])[0]
         cls.application, = parse_yaml_documents(APPLICATION.read_text())
 
+    @classmethod
+    def resource(cls, kind, name):
+        found, = [r for r in cls.resources if r["kind"] == kind and r["metadata"]["name"] == name]
+        return found
+
     def test_policy_owns_only_shared_traefik_resources(self):
-        self.assertCountEqual([r["kind"] for r in self.resources],
-                              ["Middleware", "HelmChartConfig"])
+        self.assertCountEqual([(r["kind"], r["metadata"]["name"]) for r in self.resources], [
+            ("Middleware", "platform-https-headers"), ("HelmChartConfig", "traefik"),
+            ("Middleware", "platform-deny-all"), ("IngressRoute", "platform-blocked-clients"),
+        ])
         for resource in self.resources:
             self.assertEqual(resource["metadata"]["namespace"], "kube-system")
         self.assertEqual(self.config["apiVersion"], "helm.cattle.io/v1")
@@ -84,9 +92,30 @@ class TraefikPolicyTest(unittest.TestCase):
             "stsSeconds": 31536000, "stsIncludeSubdomains": False, "stsPreload": False,
         }})
 
+    def test_block_route_denies_only_reviewed_client_addresses(self):
+        # 차단 주소를 바꿀 때 이 목록도 함께 고쳐 의도한 주소만 막는지 확인한다.
+        blocked = ["93.123.109.10"]
+        spec = self.resource("IngressRoute", "platform-blocked-clients")["spec"]
+        self.assertEqual(set(spec), {"entryPoints", "routes"})
+        self.assertEqual(spec["entryPoints"], ["websecure"])
+        route, = spec["routes"]
+        self.assertEqual(route["match"], " || ".join(f"ClientIP(`{ip}`)" for ip in blocked))
+        for ip in blocked:
+            self.assertEqual(str(ipaddress.ip_address(ip)), ip)
+        # 호스트 라우터의 기본 우선순위는 규칙 길이다. 상한은 Traefik의 예약 구간보다 낮다.
+        self.assertGreaterEqual(route["priority"], 1000000)
+        self.assertLess(route["priority"], 2**31)
+        self.assertEqual(route["middlewares"], [{"name": "platform-deny-all"}])
+        self.assertEqual(route["services"], [{"kind": "TraefikService", "name": "noop@internal"}])
+        self.assertEqual(self.resource("Middleware", "platform-deny-all")["spec"], {"ipAllowList": {
+            "sourceRange": ["255.255.255.255/32"], "rejectStatusCode": 403,
+        }})
+
     def test_middleware_precedes_configuration_and_survives_pruning(self):
-        annotations = self.middleware["metadata"]["annotations"]
-        self.assertEqual(annotations["argocd.argoproj.io/sync-wave"], "-5")
+        for resource in self.resources:
+            if resource["kind"] == "Middleware":
+                annotations = resource["metadata"]["annotations"]
+                self.assertEqual(annotations["argocd.argoproj.io/sync-wave"], "-5")
         config_annotations = self.config["metadata"]["annotations"]
         self.assertLess(-5, int(config_annotations.get("argocd.argoproj.io/sync-wave", "0")))
         for resource in self.resources:

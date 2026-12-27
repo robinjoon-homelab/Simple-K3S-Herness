@@ -573,3 +573,41 @@ spec:
           middlewares:
             - security-observation@file
             - kube-system-platform-https-headers@kubernetescrd
+---
+# 항상 거부하는 미들웨어다. 허용 목록에는 출발지로 쓰이지 않는 주소만 둔다.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: platform-deny-all
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  ipAllowList:
+    sourceRange:
+      - 255.255.255.255/32
+    rejectStatusCode: 403
+---
+# match의 출발지가 보낸 HTTPS 요청을 호스트와 경로에 관계없이 거부한다.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: platform-blocked-clients
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: ClientIP(`93.123.109.10`)
+      # 지정하지 않으면 규칙 길이가 우선순위가 되어 호스트 라우터보다 뒤로 밀릴 수 있다.
+      priority: 1000000
+      middlewares:
+        - name: platform-deny-all
+      services:
+        # 미들웨어가 먼저 거부하므로 실제로 호출되지 않는다.
+        - kind: TraefikService
+          name: noop@internal
