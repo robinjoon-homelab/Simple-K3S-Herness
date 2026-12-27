@@ -1,0 +1,128 @@
+{
+  "contractVersion": 1,
+  "metadata": {
+    "name": "flowbook",
+    "namespace": "flowbook"
+  },
+  "workload": {
+    "kind": "deployment",
+    "replicas": 1,
+    "containers": [
+      {
+        "name": "app",
+        "image": {
+          "repository": "registry.homelab.robinjoon.xyz/apps/flowbook",
+          "tag": "sha-259f84d7ea964ff2d9c571615ebd5906bedc0e2d-run-52101190621-1"
+        },
+        "ports": [
+          {
+            "name": "http",
+            "containerPort": 8080
+          },
+          {
+            "name": "metrics",
+            "containerPort": 9091
+          }
+        ],
+        "env": [
+          {
+            "name": "JDK_JAVA_OPTIONS",
+            "value": "-Xmx384m"
+          },
+          {
+            "name": "DB_PORT",
+            "secretKeyRef": {
+              "name": "shared-db-app",
+              "key": "port"
+            }
+          },
+          {
+            "name": "DB_URL",
+            "value": "jdbc:postgresql://$(DB_HOST):$(DB_PORT)/flowbook"
+          },
+          {
+            "name": "DB_USERNAME",
+            "secretKeyRef": {
+              "name": "shared-db-app",
+              "key": "username"
+            }
+          },
+          {
+            "name": "DB_PASSWORD",
+            "secretKeyRef": {
+              "name": "shared-db-app",
+              "key": "password"
+            }
+          },
+          {
+            "name": "OWNER_LOGIN",
+            "value": "robinjoon"
+          },
+          {
+            "name": "PUBLIC_URL",
+            "value": "https://flowbook.homelab.robinjoon.xyz"
+          },
+          {
+            "name": "GITHUB_CLIENT_ID",
+            "secretKeyRef": {
+              "name": "flowbook-runtime",
+              "key": "GITHUB_CLIENT_ID"
+            }
+          },
+          {
+            "name": "GITHUB_CLIENT_SECRET",
+            "secretKeyRef": {
+              "name": "flowbook-runtime",
+              "key": "GITHUB_CLIENT_SECRET"
+            }
+          }
+        ],
+        "resources": {
+          "requests": {
+            "memory": "512Mi"
+          }
+        }
+      }
+    ],
+    "imagePullSecrets": [
+      {
+        "name": "registry-credentials"
+      }
+    ]
+  },
+  "database": {
+    "name": "flowbook"
+  },
+  "services": [
+    {
+      "name": "web",
+      "ports": [
+        {
+          "name": "http",
+          "port": 80,
+          "targetPort": "http"
+        }
+      ]
+    }
+  ],
+  "ingresses": [
+    {
+      "name": "public",
+      "service": "web",
+      "rules": [
+        {
+          "host": "flowbook.homelab.robinjoon.xyz",
+          "paths": [
+            {
+              "path": "/",
+              "servicePort": "http"
+            }
+          ]
+        }
+      ],
+      "tls": {
+        "mode": "cert-manager"
+      }
+    }
+  ]
+}
