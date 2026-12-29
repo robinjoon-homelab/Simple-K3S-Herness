@@ -75,6 +75,10 @@
               "name": "flowbook-runtime",
               "key": "GITHUB_CLIENT_SECRET"
             }
+          },
+          {
+            "name": "CENTRAL_LOGIN_ADMIN_GITHUB_ID",
+            "value": "45223837"
           }
         ],
         "resources": {
