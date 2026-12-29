@@ -104,6 +104,10 @@
               "name": "notion-blog-runtime",
               "key": "ADMIN_PASSWORD"
             }
+          },
+          {
+            "name": "CENTRAL_LOGIN_ADMIN_GITHUB_ID",
+            "value": "45223837"
           }
         ],
         "resources": {
