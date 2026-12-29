@@ -12,7 +12,7 @@
         "name": "app",
         "image": {
           "repository": "registry.homelab.robinjoon.xyz/apps/sms",
-          "tag": "sha-d953a484405b648566793847b0fb9285b4735744-run-52525453702-1"
+          "tag": "sha-bee8232de8ebde9c36203c2087fef029b7a94f0e-run-52565458106-1"
         },
         "ports": [
           {
