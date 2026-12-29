@@ -81,6 +81,10 @@
               "name": "scraping-platform-db-credentials",
               "key": "encryption-key"
             }
+          },
+          {
+            "name": "CENTRAL_LOGIN_ADMIN_GITHUB_ID",
+            "value": "45223837"
           }
         ]
       }
