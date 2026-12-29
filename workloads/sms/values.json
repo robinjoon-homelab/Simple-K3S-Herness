@@ -71,6 +71,28 @@
           {
             "name": "SMS_METRICS_ENABLED",
             "value": "true"
+          },
+          {
+            "name": "SMS_PUBLIC_URL",
+            "value": "https://secrets.homelab.robinjoon.xyz"
+          },
+          {
+            "name": "SMS_OWNER_GITHUB_ID",
+            "value": "45223837"
+          },
+          {
+            "name": "SMS_GITHUB_CLIENT_ID",
+            "secretKeyRef": {
+              "name": "sms-github-login",
+              "key": "GITHUB_CLIENT_ID"
+            }
+          },
+          {
+            "name": "SMS_GITHUB_CLIENT_SECRET",
+            "secretKeyRef": {
+              "name": "sms-github-login",
+              "key": "GITHUB_CLIENT_SECRET"
+            }
           }
         ],
         "volumeMounts": []
