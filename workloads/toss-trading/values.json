@@ -12,7 +12,7 @@
         "name": "app",
         "image": {
           "repository": "registry.homelab.robinjoon.xyz/apps/toss-trading",
-          "tag": "sha-c33e475011c3510c2a0174388d4e47f9b35f4e8e-run-52106574406-1"
+          "tag": "sha-74e7d600174c9e3cd41bd86d8d1a701b25fa211a-run-52518604220-1"
         },
         "ports": [
           {
