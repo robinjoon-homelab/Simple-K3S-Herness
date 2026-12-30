@@ -1,0 +1,113 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+  annotations:
+    # Argo CD가 자기 자신이나 CRD를 지우면 모든 Application이 함께 사라진다.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    # 바꿀 수 없는 필드가 달라지면 일부만 적용하지 않고 비교 단계에서 멈춘다.
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+spec:
+  project: default
+  source:
+    repoURL: https://argoproj.github.io/argo-helm
+    chart: argo-cd
+    # 3.5용 마지막 차트다. 3.5.13에 맞춘 차트가 없어 이미지 태그를 따로 적는다.
+    targetRevision: 10.11.7
+    helm:
+      releaseName: argocd
+      values: |
+        global:
+          domain: homelab.robinjoon.xyz
+          image:
+            tag: v3.5.13
+          # Alloy가 JSON 로그에서 감사 기록을 뽑는다.
+          logging:
+            format: json
+
+        crds:
+          annotations:
+            argocd.argoproj.io/sync-options: ServerSideApply=true,Prune=false,Delete=false
+
+        configs:
+          cm:
+            url: https://homelab.robinjoon.xyz/argocd
+            oidc.config: |
+              name: SMS
+              issuer: https://secrets.homelab.robinjoon.xyz
+              clientID: argocd
+              enablePKCEAuthentication: true
+              requestedScopes: ["openid"]
+            timeout.reconciliation: 10s
+            timeout.reconciliation.jitter: 0s
+            application.instanceLabelKey: null
+          params:
+            server.insecure: true
+            server.basehref: /argocd
+            server.rootpath: /argocd
+          rbac:
+            scopes: "[github_id]"
+            # SMS가 알려 주는 GitHub 숫자 ID
+            policy.csv: |
+              g, 45223837, role:admin
+            policy.default: ""
+          # 비밀 값은 Git 밖의 기존 Secret을 그대로 쓴다.
+          secret:
+            createSecret: false
+
+        server:
+          ingress:
+            enabled: true
+            ingressClassName: traefik
+            path: /argocd
+            annotations:
+              cert-manager.io/cluster-issuer: letsencrypt-prod
+              cert-manager.io/private-key-algorithm: ECDSA
+              cert-manager.io/private-key-size: "384"
+              cert-manager.io/private-key-rotation-policy: Always
+            extraTls:
+              - hosts:
+                  - homelab.robinjoon.xyz
+                secretName: homelab-tls
+          livenessProbe:
+            initialDelaySeconds: 3
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            initialDelaySeconds: 3
+            periodSeconds: 30
+
+        repoServer:
+          automountServiceAccountToken: false
+          livenessProbe:
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+
+        dex:
+          image:
+            tag: v2.45.1
+
+        redis:
+          image:
+            repository: public.ecr.aws/docker/library/redis
+            tag: 8.2.3-alpine
+
+        notifications:
+          argocdUrl: https://homelab.robinjoon.xyz/argocd
+          livenessProbe:
+            enabled: true
+          secret:
+            create: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - Prune=false
+      - Delete=false

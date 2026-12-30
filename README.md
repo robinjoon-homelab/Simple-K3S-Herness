@@ -36,4 +36,4 @@ workloads/                CLI가 만든 앱별 values.json
 .github/workflows/        릴리스, 워크로드 적용, 서버 빌드, 테스트 워크플로
 ```
 
-공식 Helm 차트를 쓰는 인프라(zot, CNPG, Reflector, Tailscale Operator)의 값은 `argocd/managed/apps/`의 Application 안에 있다.
+공식 Helm 차트를 쓰는 인프라(Argo CD, zot, CNPG, Reflector, Tailscale Operator)의 값은 `argocd/managed/apps/`의 Application 안에 있다.
