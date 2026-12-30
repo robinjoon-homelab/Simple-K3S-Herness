@@ -317,7 +317,7 @@ discovery.relabel "audit" {
 
 	rule {
 		source_labels = ["namespace", "__meta_kubernetes_pod_label_app_kubernetes_io_name", "container", "__meta_kubernetes_pod_container_port_number", "__meta_kubernetes_pod_label_cnpg_io_cluster"]
-		regex         = "argocd;argocd-server;argocd-server;8080;|database-system;postgresql;postgres;9187;shared-db"
+		regex         = "argocd;argocd-server;(?:argocd-)?server;8080;|database-system;postgresql;postgres;9187;shared-db"
 		action        = "keep"
 	}
 
