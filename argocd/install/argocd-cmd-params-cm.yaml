@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cmd-params-cm
+data:
+  # Traefik이 TLS를 끝내고 /argocd 경로로 넘긴다.
+  server.insecure: "true"
+  server.basehref: /argocd
+  server.rootpath: /argocd

@@ -22,6 +22,7 @@
 | 문서 | 작업 |
 | --- | --- |
 | [초기 연동](runbooks/bootstrap.md) | 빈 클러스터 연결, Root Application 등록, Reflector 복제 범위 |
+| [Argo CD](runbooks/argocd.md) | 로그인과 비상 로그인, 설정 변경, 업그레이드 |
 | [레지스트리](runbooks/registry.md) | zot 계정·Secret, 이미지 발행, 비밀번호 교체, 백업·복구, 점검 |
 | [CI 자격증명 연동](runbooks/load-ci-secrets.md) | SMS 허용 정책, 앱 CI 연결, 릴리스 요청, 하네스 토큰 교체 |
 | [배포 요청 API](runbooks/deploy-api.md) | 서버 빌드·배포와 동작 점검 |

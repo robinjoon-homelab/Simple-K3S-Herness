@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Argo CD 자체의 설치 파일이다. Root Application은 이 폴더를 읽지 않으며, 운영자가 docs/runbooks/argocd.md대로 적용한다.
+namespace: argocd
+resources:
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.13/manifests/install.yaml
+patches:
+  - path: argocd-cmd-params-cm.yaml
+  - path: argocd-cm.yaml
+  - path: argocd-rbac-cm.yaml

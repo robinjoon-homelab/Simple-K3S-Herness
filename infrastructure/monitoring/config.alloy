@@ -436,7 +436,7 @@ loki.process "audit" {
 		selector = `{service="argocd"}`
 
 		stage.json {
-			expressions = {grpcService = `"grpc.service"`, grpcMethod = `"grpc.method"`, grpcCode = `"grpc.code"`}
+			expressions = {grpcService = `"grpc.service"`, grpcMethod = `"grpc.method"`, grpcCode = `"grpc.code"`, loginType = `"login.type"`, loginResult = "msg"}
 		}
 	}
 
@@ -481,6 +481,9 @@ loki.process "audit" {
 {{- $_ := set $out "Service" $svc -}}
 {{- $_ := set $out "Status" $status -}}
 {{- $_ := set $out "Result" (ternary "success" "failure" (eq $status "OK")) -}}
+{{- else if and (eq (.loginType | default "") "sso") (regexMatch "^(Web login successful|Login failed)$" (.loginResult | default "")) -}}
+{{- $_ := set $out "Action" "login" -}}
+{{- $_ := set $out "Result" (ternary "failure" "success" (eq .loginResult "Login failed")) -}}
 {{- end -}}
 {{- else if eq .service "postgresql" -}}
 {{- if regexMatch "^28[0-9A-Z]{3}$" (.sqlstate | default "") -}}
