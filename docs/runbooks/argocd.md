@@ -39,7 +39,7 @@ kubectl --context homelab apply --server-side --force-conflicts --field-manager=
   --dry-run=server -n argocd -f /tmp/argocd.yaml
 ```
 
-`field is immutable`이 나오면 병합하지 않는다. 그 리소스는 직접 지우고 다시 만들어야 하며, 그동안 Argo CD가 멈춘다.
+명령이 오류(`is invalid`)로 끝나면 병합하지 않는다. 바꿀 수 없는 필드가 달라진 리소스는 직접 지우고 다시 만들어야 하며, 그동안 Argo CD가 멈춘다.
 
 ## 멈췄을 때 복구
 

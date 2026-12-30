@@ -38,6 +38,9 @@ class ArgoCDApplicationTest(unittest.TestCase):
         cm, params, rbac = (self.values["configs"][key] for key in ("cm", "params", "rbac"))
         self.assertEqual(cm["url"], "https://homelab.robinjoon.xyz" + params["server.rootpath"])
         self.assertEqual(params["server.basehref"], params["server.rootpath"])
+        # TLS는 Traefik이 끝낸다. 끄면 HTTPS로 되돌리기를 반복해 화면이 열리지 않는다.
+        self.assertIs(params["server.insecure"], True)
+        self.assertEqual(self.app["spec"]["source"]["helm"]["releaseName"], "argocd")
         self.assertEqual(self.values["server"]["ingress"]["path"], params["server.rootpath"])
         self.assertIn('requestedScopes: ["openid"]', cm["oidc.config"])
         # SMS가 멈췄을 때 들어갈 계정이다.

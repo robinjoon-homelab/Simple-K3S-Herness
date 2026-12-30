@@ -79,6 +79,7 @@ spec:
             periodSeconds: 30
 
         repoServer:
+          automountServiceAccountToken: false
           livenessProbe:
             initialDelaySeconds: 30
             periodSeconds: 30
@@ -95,6 +96,8 @@ spec:
 
         notifications:
           argocdUrl: https://homelab.robinjoon.xyz/argocd
+          livenessProbe:
+            enabled: true
           secret:
             create: false
   destination:
