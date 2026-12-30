@@ -30,7 +30,7 @@ NOW = datetime(2026, 12, 27, 9, 0, tzinfo=timezone.utc)
 # 문서용 대역은 is_global이 거짓이라 차단 대상으로 쓸 수 없다.
 ATTACKER, OTHER, HOME_IP = "93.123.109.20", "93.123.109.21", "93.123.109.50"
 PATH_RULE, AUTH_RULE = receiver.RULES
-ALERTS = {rule["uid"]: rule for group in json.loads((ROOT / "monitoring/grafana/alert-groups.json").read_text())
+ALERTS = {rule["uid"]: rule for group in json.loads((ROOT / "grafana/alert-groups.json").read_text())
           for rule in group["rules"]}
 KEY = b"k" * 40
 
@@ -573,7 +573,7 @@ class AlertRuleTest(unittest.TestCase):
         self.assertEqual(limit, {"params": [0], "type": "gt"})
 
     def test_event_message(self):
-        template = json.loads((ROOT / "monitoring/grafana/message-template.json").read_text())["template"]
+        template = json.loads((ROOT / "grafana/message-template.json").read_text())["template"]
         for text in ("tools/ip_block.py unblock", ".Labels.reason", ".Labels.until", "할 일: 파일 접근을 막고"):
             self.assertIn(text, template)
         # 밖에서 온 값은 허용한 문자만 남기고 코드 표시로 감싼다.

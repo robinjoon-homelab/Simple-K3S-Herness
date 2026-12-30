@@ -5,7 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 
-GRAFANA = Path(__file__).resolve().parents[1] / "monitoring" / "grafana"
+GRAFANA = Path(__file__).resolve().parents[1] / "grafana"
 DASHBOARDS = {f"homelab-{name}" for name in ("apps", "requests", "trace")}
 
 

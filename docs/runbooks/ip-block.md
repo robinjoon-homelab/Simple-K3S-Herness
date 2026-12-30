@@ -63,7 +63,7 @@ python3 tools/ip_block.py unexempt <IP>
 
 5. 차단 결과를 Slack에 알리는 연락 지점 `homelab-slack-event`를 [Slack 알림 정책](monitoring.md#slack-알림-정책)의 표대로 만든다. Disable resolved message를 켜지 않으면 차단 1시간 뒤에 해제로 오해할 알림이 간다.
 6. 같은 문서의 정책 표에서 1번과 2번 정책을 맨 앞에 넣는다. 전송에 실패하면 Grafana가 Group interval마다 다시 보낸다.
-7. [경보 그룹](../../monitoring/grafana/alert-groups.json)에서 `hl-ip-block`과 `hl-auth-burst`의 쿼리 A를 Explore에 넣고 지난 7일을 조회한다. 값이 각각 3 이상, 20 이상인 IP가 차단 대상이다. 막히면 안 되는 IP가 있으면 `unblock <IP> --forever`로 먼저 제외한다.
+7. [경보 그룹](../../grafana/alert-groups.json)에서 `hl-ip-block`과 `hl-auth-burst`의 쿼리 A를 Explore에 넣고 지난 7일을 조회한다. 값이 각각 3 이상, 20 이상인 IP가 차단 대상이다. 막히면 안 되는 IP가 있으면 `unblock <IP> --forever`로 먼저 제외한다.
 8. 규칙을 아래 순서대로 만든다. 모두 조회 오류 처리는 `Keep Last State`, 데이터 없음은 `Normal`로 둔다.
    - `hl-ip-blocked`: 평가 간격 30초인 그룹 `home-ip-blocked`에 만든다. 쿼리의 조회 범위 `1h`와 임계값 3600초를 함께 유지한다. 규칙을 만들면 최근 1시간 안에 막은 IP를 한 번 알린다. 그 사이에 푼 IP도 들어갈 수 있으므로 `list`로 확인한다.
    - `hl-sensitive-2xx`, `hl-egress-new`: 기존 그룹 `home-observability`, `home-destinations`에 둔다.

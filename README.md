@@ -14,7 +14,17 @@ AGENTS.md                 에이전트 공통 지침 (CLAUDE.md, GEMINI.md가 im
 argocd/                   Root Application, 앱별 Application, AppProject
 chart/                    유일한 공통 Helm Chart와 JSON Schema
 docs/                     설계·계약·운영 절차·검증 기록 (docs/README.md가 색인)
-infrastructure/           공유 DB, 레지스트리 NetworkPolicy, Tailscale, 공용 Traefik 정책
+grafana/                  NAS의 Grafana에 사람이 넣는 대시보드와 경보 (Argo CD가 읽지 않음)
+infrastructure/           Argo CD가 배포하는 공통 인프라
+  central-egress/         중앙 egress 프록시와 LLM 게이트웨이
+  ip-block/               의심 IP 자동 차단
+  monitoring/             로그, 메트릭, 앱 추적 수집기
+  object-storage/         JuiceFS 파일 저장소
+  registry/               zot의 NetworkPolicy
+  shared-db/              공유 PostgreSQL
+  sms-secret-access/      SMS의 Kubernetes Secret 접근 권한
+  tailscale/              홈 LAN 접근용 서브넷 라우터
+  traefik/                공용 HTTPS 정책
 platform/                 모든 앱에 먼저 적용하는 공통 Helm 기본값
 server/                   배포 요청 API 서버 소스와 이미지
 tests/                    루트 테스트
