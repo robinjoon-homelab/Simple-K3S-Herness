@@ -35,7 +35,10 @@ def check(directory):
         ("audit", "argocd", [json.dumps({"grpc.service": "session.SessionService", "grpc.method": "Create",
                                          "grpc.code": "OK", "other": "FAKE"}),
                                json.dumps({"grpc.service": "session.SessionService", "grpc.method": "GetUserInfo",
-                                           "grpc.code": "OK", "other": "FAKE"}), "FAKE"]),
+                                           "grpc.code": "OK", "other": "FAKE"}),
+                               json.dumps({"login.type": "sso", "msg": "Web login successful", "claims": "FAKE"}),
+                               json.dumps({"login.type": "sso", "msg": "Login failed", "error": "FAKE"}),
+                               json.dumps({"login.type": "local", "msg": "Login failed", "username": "FAKE"}), "FAKE"]),
         ("audit", "postgresql", [json.dumps({"record": {"sql_state_code": "28P01", "message": "FAKE"}})]),
         ("audit", "sshd", ["Accepted publickey for FAKE", "Failed password for FAKE", "FAKE"]),
         ("audit", "sudo", ["pam_unix(sudo:session): session opened for FAKE", "FAKE"]),
@@ -67,14 +70,15 @@ def check(directory):
     output = proc.communicate(timeout=8)[0]
     assert "FAKE" not in output
     labels = [json.loads(m) for m in re.findall(r' labels=(".*?") entry=', output)]
-    assert sum('kind="audit"' in x for x in labels) == 8
+    assert sum('kind="audit"' in x for x in labels) == 10
     assert sum('kind="access"' in x for x in labels) == 6
     assert sum('event="sms_audit"' in x for x in labels) == 1
     assert all("TraceId" not in x and "SourceIP" not in x for x in labels)
     rows = [json.loads(json.loads(m)) for m in re.findall(r' entry=(".*?") entry_timestamp=', output)]
     audit = [r for r in rows if r["kind"] == "audit"]
-    assert sorted(r["Action"] for r in audit) == ["Create", "GetUserInfo", "auth", "authentication", "login", "login", "secret_read", "sudo"]
-    assert len(rows) == 14
+    assert sorted(r["Action"] for r in audit) == ["Create", "GetUserInfo", "auth", "authentication", "login", "login", "login", "login", "secret_read", "sudo"]
+    assert sorted(r["Result"] for r in audit if r["Action"] == "login") == ["failure", "failure", "success", "success"]
+    assert len(rows) == 16
     current = {r["SourceIP"]: r for r in rows if r.get("StartedAt") == now}
     for suffix, name in [(1, "example"), (2, "other"), (3, "unknown"), (4, "unknown")]:
         row = current[f"192.0.2.{suffix}"]

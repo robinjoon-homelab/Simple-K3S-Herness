@@ -28,8 +28,12 @@
 
    `oidc.config`를 바꾸면 서버를 반드시 재시작한다. 재시작하지 않으면 토큰을 확인하는 부분이 이전 인증서 설정을 계속 써서, SMS 로그인에 성공해도 로그인 화면으로 돌아온다. 서버 로그에는 `certificate signed by unknown authority`가 남는다.
 
+   `timeout.reconciliation`을 바꾸면 `statefulset/argocd-application-controller`와 `deployment/argocd-repo-server`도 재시작한다. 이 값은 예전에 `kubectl patch`로 넣었기 때문에 처음 바꿀 때 충돌이 난다. 충돌 상대가 `kubectl-patch`뿐이면 `--force-conflicts`를 한 번 붙인다.
+
 4. `kubectl --context homelab -n argocd get applications`에서 모든 앱이 `Synced`, `Healthy`인지 보고, SMS 로그인과 `admin` 로그인 화면이 열리는지 확인한다.
 
 적용하는 동안 Argo CD 화면과 자동 동기화가 잠시 멈춘다. 배포된 앱은 재시작하지 않는다.
+
+버전을 되돌릴 때는 `kustomization.yaml`의 버전만 낮추고 3번을 실행한다. `argocd/install`을 지우거나 공식 `install.yaml`로 되돌리면 `/argocd` 주소가 열리지 않는다. 3.5.9보다 낮추면 로그인하지 않은 요청으로 서버가 죽는 문제가 돌아온다.
 
 SMS 로그인만 끄려면 `argocd-cm.yaml`에서 `oidc.config`를 지우고 3번을 실행한다. 주소를 바꾸면 SMS의 [앱 목록](https://github.com/robinjoon-homelab/Secret-Manager-System/blob/main/docs/central-login.md#앱-추가)에 등록한 주소도 함께 바꾼다.

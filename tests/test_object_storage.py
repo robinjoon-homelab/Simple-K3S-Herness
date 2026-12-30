@@ -61,6 +61,8 @@ class ObjectStorageTest(unittest.TestCase):
             "path": "/minio/health/ready", "pathType": "Exact",
             "backend": {"service": {"name": "juicefs-gateway", "port": {"name": "s3"}}},
         }])
+        probe = f'https://{rule["host"]}{rule["http"]["paths"][0]["path"]}'
+        self.assertIn(f'"{probe}"', (ROOT / "infrastructure/monitoring/config.alloy").read_text())
         self.assertEqual(ingress["spec"]["tls"], [{
             "hosts": [rule["host"]], "secretName": certificate["spec"]["secretName"],
         }])
