@@ -48,7 +48,7 @@ class ObjectStorageTest(unittest.TestCase):
         self.assertEqual(service["spec"]["type"], "ClusterIP")
         self.assertEqual(service["spec"]["ports"], [{"name": "s3", "port": 9000, "targetPort": "s3"}])
 
-    def test_only_the_web_ui_is_exposed_over_https(self):
+    def test_only_the_readiness_check_is_exposed_over_https(self):
         ingress = find(self.resources, "Ingress", "juicefs-gateway")
         certificate = find(self.resources, "Certificate", "juicefs-gateway")
         self.assertEqual(ingress["spec"]["ingressClassName"], "traefik")
@@ -58,7 +58,7 @@ class ObjectStorageTest(unittest.TestCase):
         })
         rule, = ingress["spec"]["rules"]
         self.assertEqual(rule["http"]["paths"], [{
-            "path": "/minio", "pathType": "Prefix",
+            "path": "/minio/health/ready", "pathType": "Exact",
             "backend": {"service": {"name": "juicefs-gateway", "port": {"name": "s3"}}},
         }])
         self.assertEqual(ingress["spec"]["tls"], [{

@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-rbac-cm
+data:
+  # GitHub 아이디는 바뀔 수 있고 admin이라는 아이디는 내장 관리자 규칙에 걸리므로 숫자 ID로만 판단한다.
+  scopes: "[github_id]"
+  policy.csv: |
+    g, 45223837, role:admin
+  # 비워 두면 다른 사람은 로그인해도 아무것도 볼 수 없다.
+  policy.default: ""
