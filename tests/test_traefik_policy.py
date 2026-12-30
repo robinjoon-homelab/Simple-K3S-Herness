@@ -36,6 +36,14 @@ def parse_yaml_documents(source):
             if line.startswith("    {")]
 
 
+def render_infrastructure(name, path=None):
+    result = subprocess.run(
+        ["helm", "template", name, str(path or ROOT / "infrastructure" / name), "--namespace", name],
+        capture_output=True, text=True, check=True,
+    )
+    return parse_yaml_documents(result.stdout)
+
+
 @unittest.skipUnless(shutil.which("helm"), "helm CLI is required")
 class TraefikPolicyTest(unittest.TestCase):
     @classmethod

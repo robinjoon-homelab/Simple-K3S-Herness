@@ -1,0 +1,5 @@
+apiVersion: v2
+name: ip-block
+description: 의심 IP 자동 차단 수신 서비스
+type: application
+version: 0.1.0

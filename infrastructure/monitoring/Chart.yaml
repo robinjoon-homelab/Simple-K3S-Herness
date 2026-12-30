@@ -1,0 +1,5 @@
+apiVersion: v2
+name: monitoring
+description: 로그와 메트릭, 앱 추적 수집기
+type: application
+version: 0.1.0

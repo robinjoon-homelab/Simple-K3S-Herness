@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from tests.test_traefik_policy import parse_yaml_documents
+from tests.test_traefik_policy import parse_yaml_documents, render_infrastructure
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "infrastructure/ip-block"
@@ -457,7 +457,7 @@ class MetricsTest(ServerTest):
 class ManifestTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        docs = parse_yaml_documents((SOURCE / "resources.yaml").read_text())
+        docs = render_infrastructure("ip-block")
         cls.docs = {doc["kind"]: doc for doc in docs if doc["metadata"]["name"] != "ip-block-metrics"}
         cls.metrics, = [doc for doc in docs if doc["metadata"]["name"] == "ip-block-metrics"]
         cls.count = len(docs)
@@ -467,7 +467,7 @@ class ManifestTest(unittest.TestCase):
         # Ingress와 IngressRoute를 여기에 두지 않는다. 공개 입구에도, self-heal 대상에도 없어야 한다.
         self.assertEqual(self.count, len(self.docs) + 1)
         self.assertEqual(set(self.docs), {"Middleware", "ServiceAccount", "Role", "RoleBinding", "Service",
-                                          "NetworkPolicy", "Deployment"})
+                                          "NetworkPolicy", "ConfigMap", "Deployment"})
         for doc in self.docs.values():
             self.assertEqual(doc["metadata"]["namespace"], blocklist.NAMESPACE)
         self.assertEqual(self.application["spec"]["source"]["path"], "infrastructure/ip-block")
