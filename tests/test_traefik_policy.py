@@ -26,7 +26,7 @@ def parse_yaml_documents(source):
         (chart / "templates/result.yaml").write_text(
             'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: parsed\ndata:\n  parsed: |-\n'
             '{{ range splitList "\\n---\\n" (.Files.Get "input.yaml") }}'
-            '{{ if trim . }}\n    {{ . | fromYaml | toJson }}{{ end }}{{ end }}\n'
+            '{{ if trim . }}\n    {{ printf "%s\\n" . | fromYaml | toJson }}{{ end }}{{ end }}\n'
         )
         result = subprocess.run(
             ["helm", "template", "policy-parser", str(chart)],
