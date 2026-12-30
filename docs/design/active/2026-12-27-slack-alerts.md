@@ -1,6 +1,6 @@
 # Slack 알림 기준
 
-Slack에는 운영자가 대처할 수 있는 일만 보낸다. 규칙의 식과 문구는 [경보 그룹](../../../monitoring/grafana/alert-groups.json)이 원본이고, 적용 순서와 정책 값은 [관측 설정 복구](../../runbooks/monitoring.md)에 있다.
+Slack에는 운영자가 대처할 수 있는 일만 보낸다. 규칙의 식과 문구는 [경보 그룹](../../../grafana/alert-groups.json)이 원본이고, 적용 순서와 정책 값은 [관측 설정 복구](../../runbooks/monitoring.md)에 있다.
 
 ## 원칙
 

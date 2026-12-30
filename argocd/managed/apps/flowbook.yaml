@@ -14,7 +14,7 @@ spec:
     helm:
       releaseName: flowbook
       valueFiles:
-        - ../platform/defaults.json
+        - values-platform.json
         - ../workloads/flowbook/values.json
   destination:
     server: https://kubernetes.default.svc

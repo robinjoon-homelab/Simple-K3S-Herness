@@ -14,7 +14,7 @@ spec:
     helm:
       releaseName: scraping-platform
       valueFiles:
-        - ../platform/defaults.json
+        - values-platform.json
         - ../workloads/scraping-platform/values.json
   destination:
     server: https://kubernetes.default.svc

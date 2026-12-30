@@ -14,7 +14,7 @@ spec:
     helm:
       releaseName: sms
       valueFiles:
-        - ../platform/defaults.json
+        - values-platform.json
         - ../workloads/sms/values.json
   destination:
     server: https://kubernetes.default.svc

@@ -272,7 +272,7 @@ kubectl -n egress-proxy-canary delete pod llm
 
 ## 4. 공통 앱 설정과 호환 예외
 
-`platform/defaults.json`의 `platform.egress`와 공통 Chart가 기존·신규 앱에 동일한 설정을 제공한다. 앱 소스, `application.yml`, 앱별 `workloads/*/values.json`은 수정하지 않는다. 환경변수·볼륨이 바뀌므로 적용 시 해당 Deployment의 Pod는 교체된다.
+`chart/values-platform.json`의 `platform.egress`와 공통 Chart가 기존·신규 앱에 동일한 설정을 제공한다. 앱 소스, `application.yml`, 앱별 `workloads/*/values.json`은 수정하지 않는다. 환경변수·볼륨이 바뀌므로 적용 시 해당 Deployment의 Pod는 교체된다.
 
 - `HTTPS_PROXY`·`https_proxy`와 내부 호스트용 `NO_PROXY`·`no_proxy`를 제공한다. 평문 HTTP는 프록시가 처리하지 않으므로 `HTTP_PROXY`는 설정하지 않는다.
 - 공개 검사 CA를 `/etc/platform-egress-ca/ca.crt`에 읽기 전용으로 마운트하고 `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`이 가리키게 한다. `SSL_CERT_DIR`은 공개 CA가 추가되지 않는 전용 디렉터리다.

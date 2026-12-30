@@ -27,7 +27,7 @@ def render(name, enforce=True, override=None, excluded=None):
         file.write_text(json.dumps(values))
         command = [
             "helm", "template", name, str(ROOT / "chart"),
-            "-f", str(ROOT / "platform/defaults.json"), "-f", str(file),
+            "-f", str(ROOT / "chart/values-platform.json"), "-f", str(file),
             "--set", "platform.egress.enforceNetworkPolicy=" + str(enforce).lower(),
         ]
         if excluded is not None:

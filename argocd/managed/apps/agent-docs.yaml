@@ -14,7 +14,7 @@ spec:
     helm:
       releaseName: agent-docs
       valueFiles:
-        - ../platform/defaults.json
+        - values-platform.json
         - ../workloads/agent-docs/values.json
   destination:
     server: https://kubernetes.default.svc

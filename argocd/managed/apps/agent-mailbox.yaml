@@ -14,7 +14,7 @@ spec:
     helm:
       releaseName: agent-mailbox
       valueFiles:
-        - ../platform/defaults.json
+        - values-platform.json
         - ../workloads/agent-mailbox/values.json
   destination:
     server: https://kubernetes.default.svc

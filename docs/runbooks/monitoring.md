@@ -1,6 +1,6 @@
 # 관측 설정 복구
 
-[Grafana 설정](../../monitoring/grafana/)은 운영 담당자가 수동으로 복구할 때 쓴다. Argo CD가 읽는 `infrastructure/monitoring`과 분리되어 있어 병합만으로 운영 설정이 바뀌지 않는다. 로그·메트릭 원본, 계정, 폴더 권한, 알림 전송 설정은 포함하지 않는다.
+[Grafana 설정](../../grafana/)은 운영 담당자가 NAS의 Grafana를 수동으로 복구할 때 쓴다. Argo CD가 읽지 않으므로 병합만으로 운영 설정이 바뀌지 않는다. 클러스터에서 도는 수집기는 `infrastructure/monitoring`에 있다. 로그·메트릭 원본, 계정, 폴더 권한, 알림 전송 설정은 포함하지 않는다.
 
 ## Grafana 복구
 
@@ -9,7 +9,7 @@ TrueNAS가 자동 생성하던 구형 `home.json`은 복구 대상에서 제외�
 1. 통합 이후의 복구 커밋을 고른다. 저장소 루트에서 `python3 -m unittest discover -s tests -p test_grafana_recovery.py`로 파일 구성과 참조를 검사한다. 기존 인스턴스라면 변경 전에 대시보드, 규칙, 연락 지점, 알림 정책과 폴더 권한을 비공개로 백업한다. 같은 UID로 다른 항목이 있으면 덮어쓰지 않는다.
 2. 대상 조직에서 대시보드용 폴더와 경보용 폴더를 정하고 이름과 UID를 비공개 복구 기록에 적는다. 폴더는 공유해도 된다. 기존 접근 권한을 복구하고 아래 대응표를 Git 밖 작업 사본에 적용한다. 데이터소스 접속 정보와 인증 값, 웹훅 주소는 운영자가 기존 비밀 저장소에서 가져와 대상 UI에만 입력한다.
 3. 운영 현황(`homelab-apps`), 요청과 보안(`homelab-requests`), 요청 추적(`homelab-trace`) JSON 3개만 지정한 폴더로 가져온다. UID는 파일명에서 확장자를 뺀 값으로 유지한다. 운영 현황에서 앱 필터와 감사·네트워크 행을 확인한다. 요청과 보안에서 접힌 탐지 근거 행을 펼쳐 수집된 경로(`RequestPath`)를 확인한다. 점검 이유와 추적 ID를 각각 눌러 같은 요청의 탐지 위치와 응답으로 연결되는지 확인한다. 다른 UID가 필요하면 대시보드와 메시지의 `/d/<UID>/` 링크도 함께 바꾼다.
-4. [경보 그룹](../../monitoring/grafana/alert-groups.json)은 수동 입력용 배열이다. 각 그룹의 `title`과 초 단위 `interval`로 같은 경보 폴더에 평가 그룹을 만든다. 같은 UID의 기존 규칙부터 대조한다. UI가 UID를 생성하면 원본과 새 UID 대응을 기록한다.
+4. [경보 그룹](../../grafana/alert-groups.json)은 수동 입력용 배열이다. 각 그룹의 `title`과 초 단위 `interval`로 같은 경보 폴더에 평가 그룹을 만든다. 같은 UID의 기존 규칙부터 대조한다. UI가 UID를 생성하면 원본과 새 UID 대응을 기록한다.
 
    | 평가 간격 | 그룹과 규칙 수 |
    | --- | --- |
@@ -38,7 +38,7 @@ TrueNAS가 자동 생성하던 구형 `home.json`은 복구 대상에서 제외�
 | 항목 | `homelab-slack` | `homelab-slack-event` |
 | --- | --- | --- |
 | Integration | Webhook | Webhook |
-| Custom Payload | [메시지](../../monitoring/grafana/message-template.json)의 `template`을 JSON으로 디코딩하고 `__GRAFANA_ORIGIN__`을 바꾼 값 | 왼쪽과 같은 값 |
+| Custom Payload | [메시지](../../grafana/message-template.json)의 `template`을 JSON으로 디코딩하고 `__GRAFANA_ORIGIN__`을 바꾼 값 | 왼쪽과 같은 값 |
 | Disable resolved message | 끈다 | 켠다 |
 | Max Alerts | 비워 둔다 | `20` |
 

@@ -45,7 +45,7 @@ Chart가 계약에 따라 다음 리소스를 렌더링한다.
 
 ### 컨테이너 자원 요청량
 
-공통 Chart는 `workload.containers`의 각 컨테이너에 CPU `50m`, 메모리 `512Mi`를 기본 요청량으로 설정한다. 기본값은 [플랫폼 설정](../../platform/defaults.json)의 `platform.resourceRequests`에서 읽는다. 새 앱도 같은 값을 상속하며 CLI는 앱 values에 기본값을 복사하지 않는다.
+공통 Chart는 `workload.containers`의 각 컨테이너에 CPU `50m`, 메모리 `512Mi`를 기본 요청량으로 설정한다. 기본값은 [플랫폼 설정](../../chart/values-platform.json)의 `platform.resourceRequests`에서 읽는다. 새 앱도 같은 값을 상속하며 CLI는 앱 values에 기본값을 복사하지 않는다.
 
 컨테이너의 `resources.requests`에는 기본값과 다른 항목만 지정한다. `cpu`는 양의 정수에 `m`을, `memory`는 양의 정수에 `Mi`를 붙인 문자열로 쓴다. 예를 들어 `"resources": {"requests": {"memory": "768Mi"}}`를 지정하면 CPU 요청량은 `50m`로 유지된다. 두 항목을 모두 상속하려면 `resources`를 생략한다.
 
@@ -77,7 +77,7 @@ HTTP→HTTPS와 HSTS는 `default` Project의 `traefik-policy` Application이 관
 
 `infrastructure/shared-db`의 CloudNativePG Cluster 하나가 `database-system`에 배포된다. 앱이 `database.name`을 선언하면 공통 Cluster 안에 CNPG `Database` 리소스를 만들고 owner는 공유 `defaultuser`를 사용한다. 접속 Secret도 공유 `shared-db-app`을 Reflector로 앱 네임스페이스에 복제한다.
 
-CNPG가 생성한 Secret의 `host`와 `pgpass`는 같은 네임스페이스의 짧은 Service 이름을 사용하므로 다른 네임스페이스의 복제본에서는 유효하지 않다. `dbname`과 모든 URI 키는 공유 Cluster의 bootstrap database를 가리켜 앱별 논리적 database와 일치하지 않는다. 하네스는 원본 Secret의 `data`를 수정하지 않고, 워크로드가 `database`를 선언하면 `platform/defaults.json`이 관리하는 `shared-db-rw.database-system.svc.cluster.local`을 모든 컨테이너의 첫 번째 환경변수 `DB_HOST`로 주입한다. 이후 환경변수의 `$(DB_HOST)` 확장이 이 값을 사용할 수 있도록 순서를 고정하고, values의 수동 `DB_HOST` 선언은 렌더 단계에서 거부한다. 복제 Secret은 명시적인 `port`, `username`, `password` 참조에만 사용할 수 있으며, 다른 키 참조와 전체 `envFrom`·볼륨 마운트는 렌더 단계에서 거부한다.
+CNPG가 생성한 Secret의 `host`와 `pgpass`는 같은 네임스페이스의 짧은 Service 이름을 사용하므로 다른 네임스페이스의 복제본에서는 유효하지 않다. `dbname`과 모든 URI 키는 공유 Cluster의 bootstrap database를 가리켜 앱별 논리적 database와 일치하지 않는다. 하네스는 원본 Secret의 `data`를 수정하지 않고, 워크로드가 `database`를 선언하면 `chart/values-platform.json`이 관리하는 `shared-db-rw.database-system.svc.cluster.local`을 모든 컨테이너의 첫 번째 환경변수 `DB_HOST`로 주입한다. 이후 환경변수의 `$(DB_HOST)` 확장이 이 값을 사용할 수 있도록 순서를 고정하고, values의 수동 `DB_HOST` 선언은 렌더 단계에서 거부한다. 복제 Secret은 명시적인 `port`, `username`, `password` 참조에만 사용할 수 있으며, 다른 키 참조와 전체 `envFrom`·볼륨 마운트는 렌더 단계에서 거부한다.
 
 CLI가 생성하는 Child Application은 Argo CD `managedNamespaceMetadata`로 앱 네임스페이스에 `simple-k3s-harness.dev/workload=true` 라벨을 붙인다. Reflector는 이 라벨 셀렉터와 일치하는 네임스페이스에만 `shared-db-app`을 자동 복제한다. 따라서 Secret 공유 범위는 모든 네임스페이스가 아니라 하네스가 관리하는 워크로드 네임스페이스로 제한된다.
 
@@ -95,7 +95,7 @@ zot에 내장된 htpasswd 인증과 저장소 ACL을 사용하고 익명 접근�
 
 `registry.homelab.robinjoon.xyz`가 Traefik 진입점을 가리키도록 하는 DNS 레코드는 외부 접근의 선행 조건이지만 이 저장소에서 생성하지 않는다. Tailscale Operator와 홈 LAN 서브넷 라우터는 `default` Project의 별도 인프라 Application으로 선언한다. 공식 전용 Chart와 Connector를 사용하며 일반 워크로드 계약의 지원 범위를 확장하지 않는다. 계정·tailnet 접근 정책·경로 승인은 외부 Tailscale 관리 영역에 남고, OAuth 자격증명은 Git 밖의 Kubernetes Secret으로 등록한다. VPN은 zot 인증과 ACL을 대체하지 않으며 TLS와 zot 접근 제어는 유지한다. 설치 절차는 [VPN 운영 절차](../runbooks/vpn.md)를 따른다.
 
-중앙 egress TLS 검사 프록시도 `default` Project의 인프라 Application이며 `central-egress` 네임스페이스의 ClusterIP Service로만 제공한다. 프록시 자체는 별도 인프라이고, 공통 Chart는 `platform/defaults.json`의 `platform.egress`에서 프록시 환경변수·검사 CA 볼륨·Java truststore 초기화와 외부 직접 접속 차단 정책을 모든 워크로드의 기본값으로 제공한다. 앱 코드와 앱별 values는 바꾸지 않는다. 프록시 설정을 무시하는 앱은 중앙 `excludedApps`에 근거를 기록하고 주입·차단을 모두 생략한다. 예외 앱은 중앙 검사를 받지 않는 상태다. `enforceNetworkPolicy`는 기존 앱의 설정 전환과 검증을 먼저 마치기 위한 중앙 배포 단계 값이며 최종 상태는 `true`다. 이미지 digest는 `tools/release.py`가 아니라 전용 워크플로 `release-central-egress-image.yml`이 바꾸며 같은 동시성 그룹으로 직렬화한다. 절차는 [중앙 egress TLS 검사 프록시](../runbooks/egress-proxy.md)를 따른다. 같은 프록시가 앱의 LLM 호출 입구 `https://llm.internal:18443/v1`도 제공한다. 앱은 공통 `HTTPS_PROXY`를 그대로 쓰고, 자기 네임스페이스의 Secret `llm-gateway`에 든 가상 키로 인증하며, `model`에는 프리셋 `fast`, `smart`, `research` 또는 실제 모델 ID를 쓴다. 개별 등록 없이 벤더를 지정하려면 `openai/<모델 ID>` 또는 `anthropic/<모델 ID>` 형식을 쓴다. 키 발급과 확인은 [LLM 게이트웨이](../runbooks/egress-proxy.md#9-llm-게이트웨이)를 따른다.
+중앙 egress TLS 검사 프록시도 `default` Project의 인프라 Application이며 `central-egress` 네임스페이스의 ClusterIP Service로만 제공한다. 프록시 자체는 별도 인프라이고, 공통 Chart는 `chart/values-platform.json`의 `platform.egress`에서 프록시 환경변수·검사 CA 볼륨·Java truststore 초기화와 외부 직접 접속 차단 정책을 모든 워크로드의 기본값으로 제공한다. 앱 코드와 앱별 values는 바꾸지 않는다. 프록시 설정을 무시하는 앱은 중앙 `excludedApps`에 근거를 기록하고 주입·차단을 모두 생략한다. 예외 앱은 중앙 검사를 받지 않는 상태다. `enforceNetworkPolicy`는 기존 앱의 설정 전환과 검증을 먼저 마치기 위한 중앙 배포 단계 값이며 최종 상태는 `true`다. 이미지 digest는 `tools/release.py`가 아니라 전용 워크플로 `release-central-egress-image.yml`이 바꾸며 같은 동시성 그룹으로 직렬화한다. 절차는 [중앙 egress TLS 검사 프록시](../runbooks/egress-proxy.md)를 따른다. 같은 프록시가 앱의 LLM 호출 입구 `https://llm.internal:18443/v1`도 제공한다. 앱은 공통 `HTTPS_PROXY`를 그대로 쓰고, 자기 네임스페이스의 Secret `llm-gateway`에 든 가상 키로 인증하며, `model`에는 프리셋 `fast`, `smart`, `research` 또는 실제 모델 ID를 쓴다. 개별 등록 없이 벤더를 지정하려면 `openai/<모델 ID>` 또는 `anthropic/<모델 ID>` 형식을 쓴다. 키 발급과 확인은 [LLM 게이트웨이](../runbooks/egress-proxy.md#9-llm-게이트웨이)를 따른다.
 
 ## 5. 변경 인터페이스 계약
 
@@ -137,7 +137,7 @@ AI 에이전트는 구성 변경에 `release.py`를 사용하지 않고, 앱 CI�
 
 워크로드 Project는 Namespace 생성과 공통 Chart가 직접 만드는 Deployment, Service, ConfigMap, Ingress, cert-manager Certificate, CNPG Database를 허용한다. Argo CD 리소스 트리에서 컨트롤러가 만든 하위 리소스를 확인할 수 있도록 ReplicaSet, Pod, Secret, CertificateRequest, Order, Challenge도 허용한다. 공통 외부 접속 정책의 `NetworkPolicy`와 수집기용 `RoleBinding`도 허용한다. 이 하위 리소스들은 JSON 계약이 직접 생성하지 않는다. 기존 앱별 Traefik Middleware의 조회·정리를 위해 해당 허용 항목은 유지하지만 공통 Chart가 새 Middleware를 생성하지는 않는다.
 
-공유 CNPG Cluster, zot 레지스트리, Tailscale Operator·Connector, 공용 Traefik HTTPS 정책 같은 인프라 리소스는 `default` Project의 인프라 Application과 Root Application이 관리하며, 워크로드 Project에는 이 리소스의 생성 권한을 주지 않는다. `platform/defaults.json`은 모든 앱 values보다 먼저 병합되고 워크로드 계약에서는 덮어쓸 수 없다.
+공유 CNPG Cluster, zot 레지스트리, Tailscale Operator·Connector, 공용 Traefik HTTPS 정책 같은 인프라 리소스는 `default` Project의 인프라 Application과 Root Application이 관리하며, 워크로드 Project에는 이 리소스의 생성 권한을 주지 않는다. `chart/values-platform.json`은 모든 앱 values보다 먼저 병합되고 워크로드 계약에서는 덮어쓸 수 없다.
 
 CLI가 만드는 앱 Application은 자동 동기화에 prune과 self-heal을 켠다. 공용 Traefik 정책의 `traefik-policy` Application은 자동 동기화와 self-heal을 쓰되 prune은 끈다.
 
@@ -160,7 +160,7 @@ SQL, 테이블명, 원래 span 이름, 경로, 헤더, 본문, 예외, 상태 �
 
 외부에서 들어오는 추적 문맥을 Traefik이 교체하고 중앙 프록시가 인터넷으로 내보내기 전에 제거하는지 먼저 확인한다. 프록시 예외 앱에는 계측을 주입하지 않는다. 앱이 `OTEL_` 환경변수를 직접 지정할 수 없다. SDK는 W3C Trace Context를 전달하고 HTTP 서버·클라이언트와 JDBC를 100% 표본 추출한다. 자동 로그·메트릭 전송은 끈다. 100%는 수집 성공률을 보장하지 않는다.
 
-장애가 나면 `platform/defaults.json`의 `platform.tracing.excludedApps`에 앱 이름과 이유를 적거나 `deployApi`를 false로 바꾸고 Git으로 반영한다. 복구 후 준비 상태와 기존 HTTPS 응답을 다시 확인한다.
+장애가 나면 `chart/values-platform.json`의 `platform.tracing.excludedApps`에 앱 이름과 이유를 적거나 `deployApi`를 false로 바꾸고 Git으로 반영한다. 복구 후 준비 상태와 기존 HTTPS 응답을 다시 확인한다.
 
 ### DB 호출 구분
 
