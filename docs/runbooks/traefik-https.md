@@ -6,7 +6,7 @@
 
 `traefik-policy` Application이 `infrastructure/traefik/resources.yaml`을 자동 동기화한다. 이 Application은 자동 동기화와 self-heal을 쓰고 prune은 끈다. 파일은 `kube-system`의 `platform-https-headers` Middleware와 `traefik` HelmChartConfig, [출발지 IP 차단](#출발지-ip-차단)에 쓰는 리소스를 선언한다. `web` 요청은 HTTPS 443으로 영구 리다이렉트하고, `websecure`에는 TLS와 `Strict-Transport-Security: max-age=31536000`을 적용한다. `includeSubDomains`와 `preload`는 쓰지 않는다. 일반 앱, Argo CD, 레지스트리를 포함한 Traefik 웹 접속 전체에 적용된다.
 
-인증서 발급과 갱신은 cert-manager가 맡는다. 일반 앱 Chart는 HTTPS Ingress와 Certificate만 만들고 앱별 HTTP Ingress나 Middleware를 만들지 않는다. Argo CD의 기존 Ingress·서버 설정과 관리 주체는 그대로이며 Argo CD 서버를 재시작할 필요는 없다.
+인증서 발급과 갱신은 cert-manager가 맡는다. 일반 앱 Chart는 HTTPS Ingress와 Certificate만 만들고 앱별 HTTP Ingress나 Middleware를 만들지 않는다. Argo CD의 Ingress와 서버 설정은 `argocd` Application이 관리하며, 이 정책을 바꿀 때 Argo CD 서버를 재시작할 필요는 없다.
 
 ## 적용 확인
 
@@ -45,7 +45,7 @@ HTTP는 301 또는 308로 같은 HTTPS 경로에 전환돼야 한다. HTTPS는 �
 
 ## 공개 인증서 재발급 확인
 
-공통 Chart와 `storage-system/juicefs-gateway`는 Certificate에 P-384 키 정책을 선언한다. zot는 Argo CD의 Helm values에 있는 Ingress 주석으로, 사전 설치한 Argo CD는 [운영자의 Ingress 주석](bootstrap.md#사전-설치한-argo-cd-ingress)으로 같은 정책을 전달한다. [cert-manager Ingress 주석](https://cert-manager.io/docs/usage/ingress/#supported-annotations)
+공통 Chart와 `storage-system/juicefs-gateway`는 Certificate에 P-384 키 정책을 선언한다. zot와 Argo CD는 각 Application의 Helm values에 있는 Ingress 주석으로 같은 정책을 전달한다. [cert-manager Ingress 주석](https://cert-manager.io/docs/usage/ingress/#supported-annotations)
 
 1. 변경 전 각 Certificate의 `status.revision`을 기록한다. GitOps 변경이 동기화된 뒤 다음 명령으로 키 정책이 `ECDSA`, `384`, `Always`이고 revision이 올라갔으며 `Ready=True`인지 확인한다.
 

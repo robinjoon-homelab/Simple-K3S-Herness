@@ -36,7 +36,7 @@ CI와 앱 실행용 비밀은 다음처럼 구분한다.
 | 전체 관계·책임 경계 확인 | [전체 설계](docs/architecture/system.md) |
 | 앱 추가·배포 구성 수정 | [워크로드 스킬](.agents/skills/homelab-k3s-workloads/SKILL.md), [워크로드 계약](docs/contracts/workload.md) |
 | 하네스 CLI·Chart·공통 인프라 자체 개발 | [워크로드 계약](docs/contracts/workload.md), [테스트](docs/development/testing.md), 해당 [운영 절차](docs/README.md#운영-절차) |
-| Argo CD 로그인·업그레이드 | [Argo CD 운영 절차](docs/runbooks/argocd.md) |
+| Argo CD 로그인·설정·업그레이드·복구 | [Argo CD 운영 절차](docs/runbooks/argocd.md) |
 | 공용 Traefik HTTPS·HSTS 정책 | [정책 적용과 확인](docs/runbooks/traefik-https.md) |
 | 의심 IP 자동 차단 확인·해제·변경 | [운영 절차](docs/runbooks/ip-block.md), [설계](docs/design/active/2026-12-27-ip-auto-block.md) |
 | Slack 알림 규칙·정책 변경 | [알림 기준](docs/design/active/2026-12-27-slack-alerts.md), [정책과 복구](docs/runbooks/monitoring.md) |

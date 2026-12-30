@@ -139,7 +139,7 @@ AI 에이전트는 구성 변경에 `release.py`를 사용하지 않고, 앱 CI�
 
 공유 CNPG Cluster, zot 레지스트리, Tailscale Operator·Connector, 공용 Traefik HTTPS 정책 같은 인프라 리소스는 `default` Project의 인프라 Application과 Root Application이 관리하며, 워크로드 Project에는 이 리소스의 생성 권한을 주지 않는다. `chart/values-platform.json`은 모든 앱 values보다 먼저 병합되고 워크로드 계약에서는 덮어쓸 수 없다.
 
-CLI가 만드는 앱 Application은 자동 동기화에 prune과 self-heal을 켠다. 공용 Traefik 정책의 `traefik-policy` Application은 자동 동기화와 self-heal을 쓰되 prune은 끈다.
+CLI가 만드는 앱 Application은 자동 동기화에 prune과 self-heal을 켠다. 공용 Traefik 정책의 `traefik-policy` Application과 Argo CD 자신을 관리하는 `argocd` Application은 자동 동기화와 self-heal을 쓰되 prune은 끈다.
 
 ## 앱 요청 추적 수집
 
