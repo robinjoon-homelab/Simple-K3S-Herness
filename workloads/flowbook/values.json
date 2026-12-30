@@ -12,7 +12,7 @@
         "name": "app",
         "image": {
           "repository": "registry.homelab.robinjoon.xyz/apps/flowbook",
-          "tag": "sha-a3ce7bb88439d2927c7337b5fef1fe4f3c862fc3-run-52526684513-1"
+          "tag": "sha-99c0001c5fe710c1d05cd40a8d8d49c1e8da001b-run-52644380698-1"
         },
         "ports": [
           {
