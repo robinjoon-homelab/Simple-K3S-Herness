@@ -33,10 +33,9 @@ spec:
     - host: storage.homelab.robinjoon.xyz
       http:
         paths:
-          # 공개 주소 감시가 보는 준비 확인 경로만 연다. 웹 화면, 관리 API, S3 API는 외부로 열리지 않는다.
-          # 화면은 kubectl -n storage-system port-forward service/juicefs-gateway 9000으로 /minio/를 연다.
-          - path: /minio/health/ready
-            pathType: Exact
+          # 웹 화면은 /minio 아래에서만 동작한다. S3 API는 버킷 경로를 쓰므로 외부로 열리지 않는다.
+          - path: /minio
+            pathType: Prefix
             backend:
               service:
                 name: juicefs-gateway
