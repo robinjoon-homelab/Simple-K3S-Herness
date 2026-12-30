@@ -12,7 +12,7 @@ k3s 홈랩에 개인용 앱을 배포하는 GitOps 하네스다. 에이전트와
 .claude/skills/           .agents/skills를 가리키는 심볼릭 링크 (Claude Code가 읽음)
 AGENTS.md                 에이전트 공통 지침 (CLAUDE.md, GEMINI.md가 import)
 argocd/                   Root Application, 앱별 Application, AppProject
-chart/                    유일한 공통 Helm Chart와 JSON Schema
+chart/                    유일한 공통 Helm Chart, 모든 앱의 공통 기본값(values-platform.json), JSON Schema
 docs/                     설계·계약·운영 절차·검증 기록 (docs/README.md가 색인)
 grafana/                  NAS의 Grafana에 사람이 넣는 대시보드와 경보 (Argo CD가 읽지 않음)
 infrastructure/           Argo CD가 배포하는 공통 인프라
@@ -25,7 +25,6 @@ infrastructure/           Argo CD가 배포하는 공통 인프라
   sms-secret-access/      SMS의 Kubernetes Secret 접근 권한
   tailscale/              홈 LAN 접근용 서브넷 라우터
   traefik/                공용 HTTPS 정책
-platform/                 모든 앱에 먼저 적용하는 공통 Helm 기본값
 server/                   배포 요청 API 서버 소스와 이미지
 tests/                    루트 테스트
 tools/platform.py         워크로드 구성 CLI

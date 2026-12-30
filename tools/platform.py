@@ -12,7 +12,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 WORKLOADS_DIR = BASE_DIR / "workloads"
 ARGOCD_APPS_DIR = BASE_DIR / "argocd" / "managed" / "apps"
 CHART_DIR = BASE_DIR / "chart"
-DEFAULTS_FILE = BASE_DIR / "platform" / "defaults.json"
+DEFAULTS_FILE = BASE_DIR / "chart" / "values-platform.json"
 
 DNS_1123_LABEL = re.compile(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 WORKLOAD_NAMESPACE_LABEL = "simple-k3s-harness.dev/workload"
@@ -71,7 +71,7 @@ def load_json(path):
 
 def ensure_workload_values(values, app_name):
     if "platform" in values:
-        fail("platform is managed by platform/defaults.json and cannot be overridden by a workload.")
+        fail("platform is managed by chart/values-platform.json and cannot be overridden by a workload.")
     metadata = values.get("metadata")
     if not isinstance(metadata, dict):
         fail("metadata must be an object.")
@@ -133,7 +133,7 @@ spec:
     helm:
       releaseName: {app_name}
       valueFiles:
-        - ../platform/defaults.json
+        - values-platform.json
         - ../workloads/{app_name}/values.json
   destination:
     server: https://kubernetes.default.svc

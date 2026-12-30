@@ -8,7 +8,7 @@ from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 CHART_DIR = REPOSITORY_ROOT / "chart"
-PLATFORM_DEFAULTS = REPOSITORY_ROOT / "platform" / "defaults.json"
+PLATFORM_DEFAULTS = REPOSITORY_ROOT / "chart" / "values-platform.json"
 NOTION_BLOG_VALUES = REPOSITORY_ROOT / "workloads" / "notion-blog" / "values.json"
 
 

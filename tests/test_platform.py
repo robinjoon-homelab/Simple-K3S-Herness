@@ -66,7 +66,7 @@ class PlatformTest(unittest.TestCase):
             self.assertEqual(values["database"], {"name": "my_api"})
             self.assertEqual(calls[0][:5], ["helm", "lint", str(chart), "-f", str(defaults)])
             application = (apps / "my-api.yaml").read_text()
-            self.assertIn("../platform/defaults.json", application)
+            self.assertIn("- values-platform.json\n", application)
             self.assertIn(
                 'simple-k3s-harness.dev/workload: "true"',
                 application,
