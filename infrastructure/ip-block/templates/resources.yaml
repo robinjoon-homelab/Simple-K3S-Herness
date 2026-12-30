@@ -121,6 +121,9 @@ spec:
   template:
     metadata:
       labels: {app: ip-block}
+      annotations:
+        # 설정이 바뀌면 Pod를 다시 만든다.
+        checksum/config: {{ (.Files.Glob "*.py").AsConfig | sha256sum }}
     spec:
       serviceAccountName: ip-block
       securityContext:

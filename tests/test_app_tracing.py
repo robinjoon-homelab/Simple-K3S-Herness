@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests.test_common_egress import render
-from tests.test_traefik_policy import parse_yaml_documents
+from tests.test_traefik_policy import parse_yaml_documents, render_infrastructure
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,8 +45,8 @@ class TraceReceiverTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("helm"), "helm CLI is required")
     def test_receiver_accepts_every_workload_namespace(self):
-        policy, = [d for d in parse_yaml_documents((MONITORING / "app-traces.yaml").read_text())
-                   if d["kind"] == "NetworkPolicy"]
+        policy, = [d for d in render_infrastructure("monitoring")
+                   if (d["kind"], d["metadata"]["name"]) == ("NetworkPolicy", "app-traces")]
         label = {"simple-k3s-harness.dev/workload": "true"}
         self.assertEqual(policy["spec"]["ingress"][0]["from"], [{"namespaceSelector": {"matchLabels": label}}])
 

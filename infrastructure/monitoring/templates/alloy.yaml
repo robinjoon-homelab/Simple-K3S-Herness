@@ -63,6 +63,9 @@ spec:
   template:
     metadata:
       labels: {app: alloy}
+      annotations:
+        # 설정이 바뀌면 Pod를 다시 만든다.
+        checksum/config: {{ (.Files.Glob "{config.alloy,nas-ca.crt}").AsConfig | sha256sum }}
     spec:
       serviceAccountName: alloy
       securityContext:

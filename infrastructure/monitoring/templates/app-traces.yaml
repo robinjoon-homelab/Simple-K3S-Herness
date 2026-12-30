@@ -39,6 +39,9 @@ spec:
   template:
     metadata:
       labels: {app: app-traces}
+      annotations:
+        # 설정이 바뀌면 Pod를 다시 만든다.
+        checksum/config: {{ (.Files.Glob "{app_traces.py,db_shape.py,nas-ca.crt}").AsConfig | sha256sum }}
     spec:
       automountServiceAccountToken: false
       securityContext:

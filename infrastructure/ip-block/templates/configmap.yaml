@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ip-block-code
+  namespace: ip-block
+data:
+  {{- (.Files.Glob "*.py").AsConfig | nindent 2 }}

@@ -26,7 +26,7 @@ def parse_yaml_documents(source):
         (chart / "templates/result.yaml").write_text(
             'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: parsed\ndata:\n  parsed: |-\n'
             '{{ range splitList "\\n---\\n" (.Files.Get "input.yaml") }}'
-            '{{ if trim . }}\n    {{ . | fromYaml | toJson }}{{ end }}{{ end }}\n'
+            '{{ if trim . }}\n    {{ printf "%s\\n" . | fromYaml | toJson }}{{ end }}{{ end }}\n'
         )
         result = subprocess.run(
             ["helm", "template", "policy-parser", str(chart)],
@@ -34,6 +34,14 @@ def parse_yaml_documents(source):
         )
     return [json.loads(line.strip()) for line in result.stdout.splitlines()
             if line.startswith("    {")]
+
+
+def render_infrastructure(name, path=None):
+    result = subprocess.run(
+        ["helm", "template", name, str(path or ROOT / "infrastructure" / name), "--namespace", name],
+        capture_output=True, text=True, check=True,
+    )
+    return parse_yaml_documents(result.stdout)
 
 
 @unittest.skipUnless(shutil.which("helm"), "helm CLI is required")

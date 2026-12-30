@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from tests.test_common_egress import render
-from tests.test_traefik_policy import parse_yaml_documents
+from tests.test_traefik_policy import parse_yaml_documents, render_infrastructure
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,7 +58,7 @@ class MonitoringTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("helm"), "helm CLI is required")
     def test_log_access_is_namespaced(self):
-        resources = parse_yaml_documents((MONITORING / "alloy.yaml").read_text())
+        resources = render_infrastructure("monitoring")
         roles = {r["metadata"]["name"]: r["rules"] for r in resources if r["kind"] == "ClusterRole"}
         self.assertEqual(roles["monitoring-log-reader"], [
             {"apiGroups": [""], "resources": ["pods", "pods/log"], "verbs": ["get"]}
@@ -84,7 +84,7 @@ class MonitoringTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("helm"), "helm CLI is required")
     def test_infra_readers_are_namespaced_and_select_one_port(self):
-        resources = parse_yaml_documents((MONITORING / "alloy.yaml").read_text())
+        resources = render_infrastructure("monitoring")
         bindings = [r for r in resources if r["kind"] == "RoleBinding"]
         self.assertCountEqual([r["metadata"]["namespace"] for r in bindings],
                               ["central-egress", "kube-system", "argocd", "database-system"])
@@ -105,8 +105,8 @@ class MonitoringTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("helm"), "helm CLI is required")
     def test_journal_is_read_only_and_db_labels_are_limited(self):
-        resources = parse_yaml_documents((MONITORING / "alloy.yaml").read_text())
-        deployment, = [r for r in resources if r["kind"] == "Deployment"]
+        resources = render_infrastructure("monitoring")
+        deployment, = [r for r in resources if (r["kind"], r["metadata"]["name"]) == ("Deployment", "alloy")]
         spec = deployment["spec"]["template"]["spec"]
         self.assertEqual(spec["securityContext"]["runAsUser"], 65534)
         self.assertEqual(spec["securityContext"]["supplementalGroups"], [999])

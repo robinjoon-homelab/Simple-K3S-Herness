@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alloy-config
+  namespace: monitoring
+data:
+  {{- (.Files.Glob "{config.alloy,nas-ca.crt}").AsConfig | nindent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-traces-config
+  namespace: monitoring
+data:
+  {{- (.Files.Glob "{app_traces.py,db_shape.py,nas-ca.crt}").AsConfig | nindent 2 }}
