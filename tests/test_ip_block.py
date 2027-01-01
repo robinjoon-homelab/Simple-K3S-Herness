@@ -556,7 +556,8 @@ class AlertRuleTest(unittest.TestCase):
     def test_exposure_needs_a_sensitive_path_and_a_success_response(self):
         expr, limit = self.parts("hl-sensitive-2xx")
         self.assertTrue(expr.startswith("sum by (host,path) "))
-        self.assertIn('| status=~"2.." | class=~"sensitive|traversal" |', expr)
+        self.assertIn('| status=~"2.." | class=~"sensitive|traversal" | content!="html" |', expr)
+        self.assertIn('content="ContentClass"', expr)
         for field in ("RequestBody", "QueryClass"):
             self.assertNotIn(field, expr)
         self.assertEqual(limit, {"params": [0], "type": "gt"})

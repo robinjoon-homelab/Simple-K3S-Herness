@@ -675,7 +675,7 @@
                 "uid": "homelab-loki"
               },
               "editorMode": "code",
-              "expr": "sum by (host,path) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` | json status=\"DownstreamStatus\",class=\"PathClass\",host=\"RequestHost\",path=\"RequestPath\" | __error__=\"\" | status=~\"2..\" | class=~\"sensitive|traversal\" | label_format path=`{{ trunc 200 .path }}` | keep host,path [5m]))",
+              "expr": "sum by (host,path) (count_over_time({cluster=\"k3s\",job=\"traefik\"} |= `\"kind\":\"security\"` | json status=\"DownstreamStatus\",class=\"PathClass\",host=\"RequestHost\",path=\"RequestPath\",content=\"ContentClass\" | __error__=\"\" | status=~\"2..\" | class=~\"sensitive|traversal\" | content!=\"html\" | label_format path=`{{ trunc 200 .path }}` | keep host,path [5m]))",
               "instant": true,
               "intervalMs": 30000,
               "maxDataPoints": 1000,
