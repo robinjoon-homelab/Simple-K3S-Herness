@@ -11,6 +11,9 @@ spec:
     stsSeconds: 31536000
     stsIncludeSubdomains: false
     stsPreload: false
+    customResponseHeaders:
+      # 이 헤더는 보낸 앱만이 아니라 robinjoon.xyz 아래 모든 앱의 쿠키를 지운다. 값을 비우면 응답에서 빠진다.
+      Clear-Site-Data: ""
 ---
 apiVersion: helm.cattle.io/v1
 kind: HelmChartConfig

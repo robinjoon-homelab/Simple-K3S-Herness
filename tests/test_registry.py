@@ -62,7 +62,7 @@ class ZotApplicationTest(unittest.TestCase):
         self.assertIn("targetRevision: 0.1.122", application)
         self.assertIn("replicaCount: 1", application)
         self.assertIn("repository: ghcr.io/project-zot/zot", application)
-        self.assertIn("tag: v2.1.20", application)
+        self.assertIn("tag: v2.1.24", application)
         self.assertIn("pullPolicy: IfNotPresent", application)
         self.assertIn("service:\n          type: ClusterIP\n          port: 5000", application)
         self.assertIn("persistence: true", application)
@@ -139,6 +139,8 @@ class ZotApplicationTest(unittest.TestCase):
         self.assertEqual(storage["rootDirectory"], "/var/lib/registry/data")
         self.assertIs(storage["commit"], True)
         self.assertIs(storage["dedupe"], True)
+        # 다른 저장소에 이미 있는 레이어를 다시 올리지 않는다.
+        self.assertIs(storage["hydrateBlobOnRead"], True)
         self.assertIs(storage["gc"], True)
         self.assertEqual(storage["gcDelay"], "24h")
         self.assertEqual(storage["gcInterval"], "24h")
