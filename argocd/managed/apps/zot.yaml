@@ -15,7 +15,7 @@ spec:
 
         image:
           repository: ghcr.io/project-zot/zot
-          tag: v2.1.20
+          tag: v2.1.24
           pullPolicy: IfNotPresent
 
         service:
@@ -67,6 +67,7 @@ spec:
                 "rootDirectory": "/var/lib/registry/data",
                 "commit": true,
                 "dedupe": true,
+                "hydrateBlobOnRead": true,
                 "gc": true,
                 "gcDelay": "24h",
                 "gcInterval": "24h",

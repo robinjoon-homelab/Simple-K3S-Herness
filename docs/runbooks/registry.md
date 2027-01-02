@@ -74,10 +74,17 @@ docker push "$IMAGE"
 docker logout "$REGISTRY_HOST"
 ```
 
+## 버전 변경
+
+- v2.1.21부터 v2.1.23까지는 쓰지 않는다. 비어 있는 상위 저장소를 정리하면서 [하위 저장소의 이미지까지 지우는 문제](https://github.com/project-zot/zot/issues/4698)가 있다.
+- v2.1.20으로 되돌릴 때는 `hydrateBlobOnRead` 설정을 함께 뺀다. 모르는 설정이 있으면 zot이 뜨지 않는다.
+- zot은 로그아웃 응답에 `robinjoon.xyz` 아래 모든 앱의 쿠키를 지우는 `Clear-Site-Data` 헤더를 붙인다. 다른 앱까지 로그아웃되지 않도록 [공통 Traefik 정책](traefik-https.md)이 이 헤더를 뺀다.
+- 설정을 잘못 바꿔 zot이 뜨지 않으면 Git을 되돌려 동기화한 뒤 `kubectl -n registry-system delete pod zot-0`을 실행한다. StatefulSet은 고장 난 Pod를 스스로 새 설정으로 바꾸지 않는다.
+
 ## 비밀번호 교체
 
 1. `local.env`의 `REGISTRY_PASSWORD`를 바꾸고 [계정과 Secret 만들기](#계정과-secret-만들기)의 Secret 생성 명령을 다시 실행한다.
-2. zot을 명시적으로 재시작한다. 실행 중인 zot이 projected Secret의 파일 교체를 바로 감지한다고 가정하지 않는다.
+2. zot을 명시적으로 재시작한다. 실행 중인 zot도 바뀐 파일을 읽지만 언제 읽을지는 정해져 있지 않다. 그래서 재시작하기 전에 옛 비밀번호가 막힐 수 있다.
 
    ```bash
    kubectl -n registry-system rollout restart statefulset/zot

@@ -4,7 +4,7 @@
 
 ## 정책 요약
 
-`traefik-policy` Application이 `infrastructure/traefik/resources.yaml`을 자동 동기화한다. 이 Application은 자동 동기화와 self-heal을 쓰고 prune은 끈다. 파일은 `kube-system`의 `platform-https-headers` Middleware와 `traefik` HelmChartConfig, [출발지 IP 차단](#출발지-ip-차단)에 쓰는 리소스를 선언한다. `web` 요청은 HTTPS 443으로 영구 리다이렉트하고, `websecure`에는 TLS와 `Strict-Transport-Security: max-age=31536000`을 적용한다. `includeSubDomains`와 `preload`는 쓰지 않는다. 일반 앱, Argo CD, 레지스트리를 포함한 Traefik 웹 접속 전체에 적용된다.
+`traefik-policy` Application이 `infrastructure/traefik/resources.yaml`을 자동 동기화한다. 이 Application은 자동 동기화와 self-heal을 쓰고 prune은 끈다. 파일은 `kube-system`의 `platform-https-headers` Middleware와 `traefik` HelmChartConfig, [출발지 IP 차단](#출발지-ip-차단)에 쓰는 리소스를 선언한다. `web` 요청은 HTTPS 443으로 영구 리다이렉트하고, `websecure`에는 TLS와 `Strict-Transport-Security: max-age=31536000`을 적용한다. `includeSubDomains`와 `preload`는 쓰지 않는다. 앱이 보낸 `Clear-Site-Data` 응답 헤더는 뺀다. 이 헤더는 `robinjoon.xyz` 아래 모든 앱의 쿠키를 지워서, 앱 하나에서 로그아웃해도 모든 앱에서 로그아웃된다. 이 정책은 일반 앱, Argo CD, 레지스트리를 포함한 Traefik 웹 접속 전체에 적용된다.
 
 인증서 발급과 갱신은 cert-manager가 맡는다. 일반 앱 Chart는 HTTPS Ingress와 Certificate만 만들고 앱별 HTTP Ingress나 Middleware를 만들지 않는다. Argo CD의 Ingress와 서버 설정은 `argocd` Application이 관리하며, 이 정책을 바꿀 때 Argo CD 서버를 재시작할 필요는 없다.
 

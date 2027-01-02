@@ -95,9 +95,10 @@ class TraefikPolicyTest(unittest.TestCase):
             },
         })
 
-    def test_hsts_lasts_one_year_without_subdomains_or_preload(self):
+    def test_hsts_lasts_one_year_and_no_app_clears_the_cookies_of_others(self):
         self.assertEqual(self.middleware["spec"], {"headers": {
             "stsSeconds": 31536000, "stsIncludeSubdomains": False, "stsPreload": False,
+            "customResponseHeaders": {"Clear-Site-Data": ""},
         }})
 
     def test_block_route_denies_only_reviewed_client_addresses(self):
