@@ -87,7 +87,7 @@ CLI가 생성하는 Child Application은 Argo CD `managedNamespaceMetadata`로 �
 
 자체 컨테이너 레지스트리는 공식 zot Helm Chart를 사용하는 `default` Argo CD Project의 인프라 Application이다. `registry-system` 네임스페이스에 `replicaCount: 1`인 StatefulSet으로 배포하고, 이미지 데이터는 `local-path` StorageClass의 RWO PVC 하나에 저장한다. zot의 Service는 `ClusterIP`으로만 열며 외부 요청은 cert-manager 인증서로 TLS를 종료하는 Traefik Ingress를 거친다. NetworkPolicy는 `kube-system`의 Traefik에서 zot의 `5000/TCP` 포트로 들어오는 요청만 허용한다.
 
-zot에 내장된 htpasswd 인증과 저장소 ACL을 사용하고 익명 접근은 허용하지 않는다. 계정은 `admin` 하나만 사용하며 모든 저장소의 읽기, 생성, 갱신, 삭제를 허용한다.
+zot에 내장된 htpasswd 인증과 저장소 ACL을 사용하고 익명 접근은 허용하지 않는다. CI와 클러스터는 `admin` 계정 하나만 사용하며 모든 저장소의 읽기, 생성, 갱신, 삭제를 허용한다. 사람은 웹 화면에 SMS로 로그인하고, 저장소 정책에 적은 GitHub 숫자 ID만 같은 권한을 갖는다. 자세한 내용은 [웹 화면 로그인](../runbooks/registry.md#웹-화면-로그인)에 있다.
 
 평문 비밀번호는 Git에서 제외한 `local.env`와 비밀번호 관리 도구에 보관한다. 이 값으로 htpasswd 형식의 `zot-auth`와 같은 `admin` 자격 증명을 담은 `kubernetes.io/dockerconfigjson` 형식의 `registry-credentials`를 `registry-system`에 만든다. Reflector는 `registry-credentials`를 `simple-k3s-harness.dev/workload=true` 셀렉터에 맞는 네임스페이스에만 자동 복제하고, 워크로드 values는 복제된 Secret의 이름만 `imagePullSecrets`로 참조한다. 이 단순화로 인해 해당 Secret을 읽을 수 있는 워크로드는 레지스트리의 이미지를 pull할 뿐 아니라 push, 덮어쓰기, 삭제도 할 수 있으며, 이를 홈랩 단일 운영자 환경의 의도적인 절충으로 받아들인다.
 

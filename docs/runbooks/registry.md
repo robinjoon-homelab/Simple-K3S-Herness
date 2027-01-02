@@ -2,7 +2,15 @@
 
 자체 컨테이너 레지스트리(zot)의 계정 준비, 이미지 발행, 비밀번호 교체, 백업·복구, 점검 절차다. 레지스트리 구조와 접근 모델은 [워크로드 계약의 컨테이너 레지스트리 모델](../contracts/workload.md#4-컨테이너-레지스트리-모델)이 설명한다. 최초 연동 순서는 [초기 연동 절차](bootstrap.md)에 있다.
 
-레지스트리 주소는 `registry.homelab.robinjoon.xyz`이고 계정은 `admin` 하나다.
+레지스트리 주소는 `registry.homelab.robinjoon.xyz`다. CI와 클러스터는 `admin` 계정 하나를 함께 쓰고, 사람은 웹 화면에 SMS로 로그인한다.
+
+## 웹 화면 로그인
+
+`https://registry.homelab.robinjoon.xyz/`에서 `SIGN IN WITH SMS`를 누르면 SMS가 GitHub로 사람을 확인한다. [zot 선언](../../argocd/managed/apps/zot.yaml)의 저장소 정책에 적은 GitHub 숫자 ID만 `admin`과 같은 권한을 갖는다. SMS에 초대된 다른 사람은 로그인해도 빈 목록만 보이고 이미지를 받거나 올릴 수 없다.
+
+**이미지 push와 pull은 SMS를 거치지 않는다.** CI, 노드, `docker login`은 `admin` 계정의 htpasswd로 인증하므로 SMS가 멈춰도 그대로 동작한다. SMS나 GitHub가 멈추면 웹 화면에도 같은 화면에서 `admin`으로 로그인한다.
+
+로그인한 사람은 화면에서 API key를 만들 수 있다. SMS에서 차단해도 key는 남으므로 권한을 거둘 때는 저장소 정책에서 ID를 뺀다.
 
 ## 계정과 Secret 만들기
 
@@ -77,7 +85,7 @@ docker logout "$REGISTRY_HOST"
 ## 버전 변경
 
 - v2.1.21부터 v2.1.23까지는 쓰지 않는다. 비어 있는 상위 저장소를 정리하면서 [하위 저장소의 이미지까지 지우는 문제](https://github.com/project-zot/zot/issues/4698)가 있다.
-- v2.1.20으로 되돌릴 때는 `hydrateBlobOnRead` 설정을 함께 뺀다. 모르는 설정이 있으면 zot이 뜨지 않는다.
+- v2.1.20으로 되돌릴 때는 `hydrateBlobOnRead`와 `openid` 설정을 함께 뺀다. 모르는 설정이 있으면 zot이 뜨지 않고, `openid`가 남아 있으면 SMS가 멈춘 동안 시작하지 못해 push와 pull까지 막힌다.
 - zot은 로그아웃 응답에 `robinjoon.xyz` 아래 모든 앱의 쿠키를 지우는 `Clear-Site-Data` 헤더를 붙인다. 다른 앱까지 로그아웃되지 않도록 [공통 Traefik 정책](traefik-https.md)이 이 헤더를 뺀다.
 - 설정을 잘못 바꿔 zot이 뜨지 않으면 Git을 되돌려 동기화한 뒤 `kubectl -n registry-system delete pod zot-0`을 실행한다. StatefulSet은 고장 난 Pod를 스스로 새 설정으로 바꾸지 않는다.
 

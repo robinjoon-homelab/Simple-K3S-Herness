@@ -18,6 +18,7 @@ NETWORK_POLICY_APPLICATION = (
 NETWORK_POLICY = (
     REPOSITORY_ROOT / "infrastructure" / "registry" / "network-policy.yaml"
 )
+SMS_VALUES = REPOSITORY_ROOT / "workloads" / "sms" / "values.json"
 REGISTRY_RUNBOOK = REPOSITORY_ROOT / "docs" / "runbooks" / "registry.md"
 BOOTSTRAP_RUNBOOK = REPOSITORY_ROOT / "docs" / "runbooks" / "bootstrap.md"
 GITIGNORE = REPOSITORY_ROOT / ".gitignore"
@@ -46,6 +47,16 @@ def extract_zot_config(application: str) -> dict:
     if match is None:
         raise AssertionError("Zot config.json block was not found")
     return json.loads(textwrap.dedent(match.group("config")))
+
+
+def sms_owner_github_id() -> str:
+    containers = json.loads(SMS_VALUES.read_text())["workload"]["containers"]
+    return next(
+        env["value"]
+        for container in containers
+        for env in container["env"]
+        if env["name"] == "SMS_OWNER_GITHUB_ID"
+    )
 
 
 class ZotApplicationTest(unittest.TestCase):
@@ -101,7 +112,7 @@ class ZotApplicationTest(unittest.TestCase):
         )
         self.assertIn("- RespectIgnoreDifferences=true", application)
 
-    def test_uses_external_htpasswd_and_single_full_access_acl(self):
+    def test_machines_keep_the_htpasswd_account_and_only_the_operator_joins_them(self):
         application = self.application
         http = self.config["http"]
 
@@ -118,7 +129,7 @@ class ZotApplicationTest(unittest.TestCase):
             repository_acl["policies"],
             [
                 {
-                    "users": ["admin"],
+                    "users": ["admin", sms_owner_github_id()],
                     "actions": ["read", "create", "update", "delete"],
                 },
             ],
@@ -126,6 +137,26 @@ class ZotApplicationTest(unittest.TestCase):
         self.assertEqual(repository_acl["defaultPolicy"], [])
         self.assertNotIn("anonymousPolicy", repository_acl)
         self.assertNotIn("adminPolicy", http["accessControl"])
+
+    def test_people_sign_in_to_the_web_page_with_sms(self):
+        http = self.config["http"]
+
+        self.assertEqual(http["externalUrl"], "https://registry.homelab.robinjoon.xyz")
+        # SMS는 비밀값 없는 앱만 받는다. 이름은 바뀌지 않는 숫자 ID로 정한다.
+        self.assertEqual(
+            http["auth"]["openid"],
+            {
+                "providers": {
+                    "oidc": {
+                        "name": "SMS",
+                        "clientid": "zot",
+                        "issuer": "https://secrets.homelab.robinjoon.xyz",
+                        "scopes": ["openid"],
+                        "claimMapping": {"username": "github_id"},
+                    },
+                },
+            },
+        )
 
     def test_uses_docker_compatible_secure_sessions(self):
         self.assertEqual(self.config["distSpecVersion"], "1.1.1")

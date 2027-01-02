@@ -95,9 +95,23 @@ spec:
                 "readTimeout": "15m",
                 "writeTimeout": "15m",
                 "compat": ["docker2s2"],
+                "externalUrl": "https://registry.homelab.robinjoon.xyz",
                 "auth": {
                   "htpasswd": {
                     "path": "/etc/zot/auth/htpasswd"
+                  },
+                  "openid": {
+                    "providers": {
+                      "oidc": {
+                        "name": "SMS",
+                        "clientid": "zot",
+                        "issuer": "https://secrets.homelab.robinjoon.xyz",
+                        "scopes": ["openid"],
+                        "claimMapping": {
+                          "username": "github_id"
+                        }
+                      }
+                    }
                   },
                   "failDelay": 5,
                   "secureSession": true
@@ -107,7 +121,7 @@ spec:
                     "**": {
                       "policies": [
                         {
-                          "users": ["admin"],
+                          "users": ["admin", "45223837"],
                           "actions": ["read", "create", "update", "delete"]
                         }
                       ],
